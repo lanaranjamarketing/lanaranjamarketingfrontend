@@ -6,14 +6,13 @@ import '../models/servicio_model.dart';
 import '../models/documento_model.dart';
 
 class ApiService {
-  // Cambia esta URL por la ruta real de tu servidor PHP (local o hosting)
-  static const String baseUrl = 'https://api.lanaranjamarketing.com';
+  // URL real de tu servicio backend PHP en Easypanel (sin barra final)
+  static const String baseUrl = 'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host';
 
   // =========================================================
   // AUTENTICACIÓN Y SESIÓN
   // =========================================================
 
-  // Iniciar sesión
   static Future<UsuarioModel> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/login.php'),
@@ -32,7 +31,6 @@ class ApiService {
     }
   }
 
-  // Obtener usuario guardado en sesión
   static Future<UsuarioModel?> getUsuarioActual() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('usuario_sesion');
@@ -40,7 +38,6 @@ class ApiService {
     return UsuarioModel.fromJson(jsonDecode(raw));
   }
 
-  // Cerrar sesión
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('usuario_sesion');
@@ -50,19 +47,17 @@ class ApiService {
   // GESTIÓN DE CLIENTES (PANEL ADMINISTRATIVO)
   // =========================================================
 
-  // Listar todos los clientes (con email, teléfono, nombre y dirección de facturación)
   static Future<List<Map<String, dynamic>>> getClientes() async {
     final response = await http.get(Uri.parse('$baseUrl/clientes.php'));
 
     if (response.statusCode == 200) {
       final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((e) => Map<String, dynamic>.from(e)).toList();
+      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
     } else {
       throw Exception('Error al cargar la lista de clientes');
     }
   }
 
-  // Registrar un nuevo cliente desde el panel administrativo
   static Future<Map<String, dynamic>> crearCliente({
     required String nombre,
     required String email,
@@ -96,7 +91,6 @@ class ApiService {
   // SERVICIOS (PORTAL CLIENTE Y PANEL ADMINISTRATIVO)
   // =========================================================
 
-  // Listar servicios activos de un usuario (vista Cliente)
   static Future<List<ServicioModel>> getServiciosActivos(int usuarioId) async {
     final response = await http.get(
       Uri.parse('$baseUrl/servicios.php?usuario_id=$usuarioId'),
@@ -110,9 +104,7 @@ class ApiService {
     }
   }
 
-  // Listar todos los servicios para el Panel Administrativo (con cliente asociado y estado)
-  static Future<List<Map<String, dynamic>>> getServiciosAdmin(
-      {int? usuarioId}) async {
+  static Future<List<Map<String, dynamic>>> getServiciosAdmin({int? usuarioId}) async {
     final uri = usuarioId != null
         ? Uri.parse('$baseUrl/servicios.php?usuario_id=$usuarioId')
         : Uri.parse('$baseUrl/servicios.php');
@@ -121,15 +113,12 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((e) => Map<String, dynamic>.from(e)).toList();
+      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
     } else {
       throw Exception('Error al cargar los servicios');
     }
   }
 
-  // Crear servicio desde el Panel Administrativo
-  // tipoServicio: 'Hosting', 'VPS', 'Servidor Dedicado', 'Cloud Hosting', 'Dominios'
-  // modalidadPago: 'unico', 'periodico', 'inicial_y_periodico'
   static Future<Map<String, dynamic>> crearServicioAdmin({
     required int usuarioId,
     required String tipoServicio,
@@ -152,8 +141,7 @@ class ApiService {
         'modalidad_pago': modalidadPago,
         'monto_inicial': modalidadPago == 'periodico' ? 0.0 : montoInicial,
         'monto_periodico': modalidadPago == 'unico' ? 0.0 : montoPeriodico,
-        'ciclo_facturacion':
-            modalidadPago == 'unico' ? 'ninguno' : cicloFacturacion,
+        'ciclo_facturacion': modalidadPago == 'unico' ? 'ninguno' : cicloFacturacion,
         'activo': activo ? 1 : 0,
       }),
     );
@@ -166,7 +154,6 @@ class ApiService {
     }
   }
 
-  // Activar o desactivar un servicio existente
   static Future<void> cambiarEstadoServicio({
     required int servicioId,
     required bool activo,
@@ -182,8 +169,7 @@ class ApiService {
 
     if (response.statusCode != 200) {
       final data = jsonDecode(response.body);
-      throw Exception(
-          data['error'] ?? 'No se pudo actualizar el estado del servicio');
+      throw Exception(data['error'] ?? 'No se pudo actualizar el estado del servicio');
     }
   }
 
@@ -191,10 +177,9 @@ class ApiService {
   // PRESUPUESTOS Y FACTURAS (DOCUMENTOS)
   // =========================================================
 
-  // Listar facturas y presupuestos de un usuario
   static Future<List<DocumentoModel>> getDocumentos({
     required int usuarioId,
-    String? tipo, // 'factura', 'presupuesto' o null para todos
+    String? tipo,
   }) async {
     String url = '$baseUrl/documentos.php?usuario_id=$usuarioId';
     if (tipo != null) url += '&tipo=$tipo';
@@ -209,7 +194,6 @@ class ApiService {
     }
   }
 
-  // Listar todos los presupuestos/documentos en el Panel Administrativo (incluye datos del cliente)
   static Future<List<Map<String, dynamic>>> getDocumentosAdmin({
     int? usuarioId,
     String? tipo,
@@ -226,13 +210,12 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((e) => Map<String, dynamic>.from(e)).toList();
+      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
     } else {
       throw Exception('Error al cargar presupuestos y facturas');
     }
   }
 
-  // Crear nueva factura o presupuesto en PHP (con modelo tipado)
   static Future<DocumentoModel> crearDocumento(DocumentoModel doc) async {
     final response = await http.post(
       Uri.parse('$baseUrl/documentos.php'),
@@ -248,7 +231,6 @@ class ApiService {
     }
   }
 
-  // Crear presupuesto desde el Panel Administrativo asociado obligatoriamente a un cliente
   static Future<Map<String, dynamic>> crearPresupuestoAdmin({
     required int usuarioId,
     required String titulo,
