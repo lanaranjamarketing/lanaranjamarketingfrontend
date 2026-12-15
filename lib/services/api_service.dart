@@ -6,12 +6,8 @@ import '../models/servicio_model.dart';
 import '../models/documento_model.dart';
 
 class ApiService {
-  // URL real de tu servicio backend PHP en Easypanel (sin barra final)
-  static const String baseUrl = 'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host';
-
-  // =========================================================
-  // AUTENTICACIÓN Y SESIÓN
-  // =========================================================
+  static const String baseUrl =
+      'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host';
 
   static Future<UsuarioModel> login(String email, String password) async {
     final response = await http.post(
@@ -19,7 +15,6 @@ class ApiService {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
     );
-
     final data = jsonDecode(response.body);
     if (response.statusCode == 200 && data['success'] == true) {
       final usuario = UsuarioModel.fromJson(data['usuario']);
@@ -43,19 +38,13 @@ class ApiService {
     await prefs.remove('usuario_sesion');
   }
 
-  // =========================================================
-  // GESTIÓN DE CLIENTES (PANEL ADMINISTRATIVO)
-  // =========================================================
-
+  // --- CLIENTES ---
   static Future<List<Map<String, dynamic>>> getClientes() async {
-    final response = await http.get(Uri.parse('$baseUrl/clientes.php'));
-
-    if (response.statusCode == 200) {
-      final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
-    } else {
-      throw Exception('Error al cargar la lista de clientes');
+    final res = await http.get(Uri.parse('$baseUrl/api.php?recurso=clientes'));
+    if (res.statusCode == 200) {
+      return List<Map<String, dynamic>>.from(jsonDecode(res.body));
     }
+    throw Exception('Error (${res.statusCode}): ${res.body}');
   }
 
   static Future<Map<String, dynamic>> crearCliente({
@@ -66,8 +55,8 @@ class ApiService {
     String empresa = '',
     String password = 'Naranja2026!',
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/clientes.php'),
+    final res = await http.post(
+      Uri.parse('$baseUrl/api.php?recurso=clientes'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'nombre': nombre.trim(),
@@ -78,45 +67,34 @@ class ApiService {
         'password': password,
       }),
     );
-
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
+    final data = jsonDecode(res.body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
       return Map<String, dynamic>.from(data);
-    } else {
-      throw Exception(data['error'] ?? 'No se pudo registrar el cliente');
     }
+    throw Exception(data['error'] ?? 'No se pudo registrar el cliente');
   }
 
-  // =========================================================
-  // SERVICIOS (PORTAL CLIENTE Y PANEL ADMINISTRATIVO)
-  // =========================================================
-
+  // --- SERVICIOS ---
   static Future<List<ServicioModel>> getServiciosActivos(int usuarioId) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/servicios.php?usuario_id=$usuarioId'),
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> lista = jsonDecode(response.body);
+    final res = await http.get(
+        Uri.parse('$baseUrl/api.php?recurso=servicios&usuario_id=$usuarioId'));
+    if (res.statusCode == 200) {
+      final List<dynamic> lista = jsonDecode(res.body);
       return lista.map((e) => ServicioModel.fromJson(e)).toList();
-    } else {
-      throw Exception('Error al cargar servicios activos');
     }
+    throw Exception('Error al cargar servicios activos');
   }
 
-  static Future<List<Map<String, dynamic>>> getServiciosAdmin({int? usuarioId}) async {
-    final uri = usuarioId != null
-        ? Uri.parse('$baseUrl/servicios.php?usuario_id=$usuarioId')
-        : Uri.parse('$baseUrl/servicios.php');
-
-    final response = await http.get(uri);
-
-    if (response.statusCode == 200) {
-      final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
-    } else {
-      throw Exception('Error al cargar los servicios');
+  static Future<List<Map<String, dynamic>>> getServiciosAdmin(
+      {int? usuarioId}) async {
+    final url = usuarioId != null
+        ? '$baseUrl/api.php?recurso=servicios&usuario_id=$usuarioId'
+        : '$baseUrl/api.php?recurso=servicios';
+    final res = await http.get(Uri.parse(url));
+    if (res.statusCode == 200) {
+      return List<Map<String, dynamic>>.from(jsonDecode(res.body));
     }
+    throw Exception('Error (${res.statusCode}): ${res.body}');
   }
 
   static Future<Map<String, dynamic>> crearServicioAdmin({
@@ -130,8 +108,8 @@ class ApiService {
     String cicloFacturacion = 'mensual',
     bool activo = true,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/servicios.php'),
+    final res = await http.post(
+      Uri.parse('$baseUrl/api.php?recurso=servicios'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'usuario_id': usuarioId,
@@ -141,94 +119,73 @@ class ApiService {
         'modalidad_pago': modalidadPago,
         'monto_inicial': modalidadPago == 'periodico' ? 0.0 : montoInicial,
         'monto_periodico': modalidadPago == 'unico' ? 0.0 : montoPeriodico,
-        'ciclo_facturacion': modalidadPago == 'unico' ? 'ninguno' : cicloFacturacion,
+        'ciclo_facturacion':
+            modalidadPago == 'unico' ? 'ninguno' : cicloFacturacion,
         'activo': activo ? 1 : 0,
       }),
     );
-
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
+    final data = jsonDecode(res.body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
       return Map<String, dynamic>.from(data);
-    } else {
-      throw Exception(data['error'] ?? 'No se pudo registrar el servicio');
     }
+    throw Exception(data['error'] ?? 'No se pudo registrar el servicio');
   }
 
   static Future<void> cambiarEstadoServicio({
     required int servicioId,
     required bool activo,
   }) async {
-    final response = await http.patch(
-      Uri.parse('$baseUrl/servicios.php'),
+    final res = await http.patch(
+      Uri.parse('$baseUrl/api.php?recurso=servicios'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'id': servicioId,
-        'activo': activo ? 1 : 0,
-      }),
+      body: jsonEncode({'id': servicioId, 'activo': activo ? 1 : 0}),
     );
-
-    if (response.statusCode != 200) {
-      final data = jsonDecode(response.body);
-      throw Exception(data['error'] ?? 'No se pudo actualizar el estado del servicio');
+    if (res.statusCode != 200) {
+      final data = jsonDecode(res.body);
+      throw Exception(data['error'] ?? 'No se pudo actualizar el estado');
     }
   }
 
-  // =========================================================
-  // PRESUPUESTOS Y FACTURAS (DOCUMENTOS)
-  // =========================================================
-
+  // --- DOCUMENTOS Y PRESUPUESTOS ---
   static Future<List<DocumentoModel>> getDocumentos({
     required int usuarioId,
     String? tipo,
   }) async {
-    String url = '$baseUrl/documentos.php?usuario_id=$usuarioId';
+    String url = '$baseUrl/api.php?recurso=documentos&usuario_id=$usuarioId';
     if (tipo != null) url += '&tipo=$tipo';
-
-    final response = await http.get(Uri.parse(url));
-
-    if (response.statusCode == 200) {
-      final List<dynamic> lista = jsonDecode(response.body);
+    final res = await http.get(Uri.parse(url));
+    if (res.statusCode == 200) {
+      final List<dynamic> lista = jsonDecode(res.body);
       return lista.map((e) => DocumentoModel.fromJson(e)).toList();
-    } else {
-      throw Exception('Error al cargar documentos');
     }
+    throw Exception('Error al cargar documentos');
   }
 
   static Future<List<Map<String, dynamic>>> getDocumentosAdmin({
     int? usuarioId,
     String? tipo,
   }) async {
-    final queryParams = <String, String>{};
-    if (usuarioId != null) queryParams['usuario_id'] = usuarioId.toString();
-    if (tipo != null) queryParams['tipo'] = tipo;
-
-    final uri = Uri.parse('$baseUrl/documentos.php').replace(
-      queryParameters: queryParams.isEmpty ? null : queryParams,
-    );
-
-    final response = await http.get(uri);
-
-    if (response.statusCode == 200) {
-      final List<dynamic> lista = jsonDecode(response.body);
-      return lista.map((item) => Map<String, dynamic>.from(item)).toList();
-    } else {
-      throw Exception('Error al cargar presupuestos y facturas');
+    String url = '$baseUrl/api.php?recurso=documentos';
+    if (usuarioId != null) url += '&usuario_id=$usuarioId';
+    if (tipo != null) url += '&tipo=$tipo';
+    final res = await http.get(Uri.parse(url));
+    if (res.statusCode == 200) {
+      return List<Map<String, dynamic>>.from(jsonDecode(res.body));
     }
+    throw Exception('Error (${res.statusCode}): ${res.body}');
   }
 
   static Future<DocumentoModel> crearDocumento(DocumentoModel doc) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/documentos.php'),
+    final res = await http.post(
+      Uri.parse('$baseUrl/api.php?recurso=documentos'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode(doc.toJson()),
     );
-
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
+    final data = jsonDecode(res.body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
       return DocumentoModel.fromJson(data['documento']);
-    } else {
-      throw Exception(data['error'] ?? 'No se pudo guardar el documento');
     }
+    throw Exception(data['error'] ?? 'No se pudo guardar el documento');
   }
 
   static Future<Map<String, dynamic>> crearPresupuestoAdmin({
@@ -238,8 +195,8 @@ class ApiService {
     String tipo = 'presupuesto',
     String estado = 'pendiente',
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/documentos.php'),
+    final res = await http.post(
+      Uri.parse('$baseUrl/api.php?recurso=documentos'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'usuario_id': usuarioId,
@@ -249,12 +206,10 @@ class ApiService {
         'items': items,
       }),
     );
-
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
+    final data = jsonDecode(res.body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
       return Map<String, dynamic>.from(data);
-    } else {
-      throw Exception(data['error'] ?? 'No se pudo crear el presupuesto');
     }
+    throw Exception(data['error'] ?? 'No se pudo crear el presupuesto');
   }
 }

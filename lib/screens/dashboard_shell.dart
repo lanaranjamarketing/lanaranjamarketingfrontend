@@ -65,7 +65,8 @@ class _DashboardShellState extends State<DashboardShell> {
                         gradient: NaranjaTheme.orangeGradient,
                         borderRadius: BorderRadius.circular(11),
                       ),
-                      child: const Icon(Icons.hub_rounded, color: Colors.white, size: 20),
+                      child: const Icon(Icons.hub_rounded,
+                          color: Colors.white, size: 20),
                     ),
                     const SizedBox(width: 12),
                     const Column(
@@ -117,7 +118,8 @@ class _DashboardShellState extends State<DashboardShell> {
                 ] else ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios Activos'),
                   const SizedBox(height: 6),
-                  _navItem(1, Icons.receipt_long_rounded, 'Facturas y Presupuestos'),
+                  _navItem(
+                      1, Icons.receipt_long_rounded, 'Facturas y Presupuestos'),
                 ],
 
                 const Spacer(),
@@ -147,7 +149,8 @@ class _DashboardShellState extends State<DashboardShell> {
                         widget.usuario.empresa.isNotEmpty
                             ? widget.usuario.empresa
                             : widget.usuario.email,
-                        style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+                        style: const TextStyle(
+                            color: Colors.white54, fontSize: 11.5),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -156,7 +159,8 @@ class _DashboardShellState extends State<DashboardShell> {
                         onTap: _cerrarSesion,
                         child: const Row(
                           children: [
-                            Icon(Icons.logout_rounded, color: NaranjaTheme.primaryOrange, size: 16),
+                            Icon(Icons.logout_rounded,
+                                color: NaranjaTheme.primaryOrange, size: 16),
                             SizedBox(width: 8),
                             Text(
                               'Cerrar sesión',

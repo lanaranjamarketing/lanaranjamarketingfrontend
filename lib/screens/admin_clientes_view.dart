@@ -47,7 +47,8 @@ class _AdminClientesViewState extends State<AdminClientesView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: NaranjaTheme.surfaceWhite,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Registrar Nuevo Cliente', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Registrar Nuevo Cliente',
+            style: TextStyle(fontWeight: FontWeight.w800)),
         content: SizedBox(
           width: 460,
           child: Form(
@@ -58,41 +59,55 @@ class _AdminClientesViewState extends State<AdminClientesView> {
                 children: [
                   TextFormField(
                     controller: nombreCtrl,
-                    decoration: const InputDecoration(labelText: 'Nombre completo *'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'El nombre es obligatorio' : null,
+                    decoration:
+                        const InputDecoration(labelText: 'Nombre completo *'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'El nombre es obligatorio'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: empresaCtrl,
-                    decoration: const InputDecoration(labelText: 'Empresa (opcional)'),
+                    decoration:
+                        const InputDecoration(labelText: 'Empresa (opcional)'),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Correo electrónico *'),
-                    validator: (v) => (v == null || !v.contains('@')) ? 'Ingresa un email válido' : null,
+                    decoration: const InputDecoration(
+                        labelText: 'Correo electrónico *'),
+                    validator: (v) => (v == null || !v.contains('@'))
+                        ? 'Ingresa un email válido'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: telefonoCtrl,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(labelText: 'Teléfono *'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'El teléfono es obligatorio' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'El teléfono es obligatorio'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: direccionCtrl,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Dirección de facturación *'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'La dirección de facturación es obligatoria' : null,
+                    decoration: const InputDecoration(
+                        labelText: 'Dirección de facturación *'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'La dirección de facturación es obligatoria'
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: passCtrl,
-                    decoration: const InputDecoration(labelText: 'Contraseña inicial del cliente *'),
-                    validator: (v) => (v == null || v.length < 4) ? 'Mínimo 4 caracteres' : null,
+                    decoration: const InputDecoration(
+                        labelText: 'Contraseña inicial del cliente *'),
+                    validator: (v) => (v == null || v.length < 4)
+                        ? 'Mínimo 4 caracteres'
+                        : null,
                   ),
                 ],
               ),
@@ -100,7 +115,9 @@ class _AdminClientesViewState extends State<AdminClientesView> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
           ElevatedButton(
             onPressed: () async {
               if (!formKey.currentState!.validate()) return;
@@ -118,7 +135,9 @@ class _AdminClientesViewState extends State<AdminClientesView> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                  SnackBar(
+                      content:
+                          Text(e.toString().replaceAll('Exception: ', ''))),
                 );
               }
             },
@@ -137,7 +156,8 @@ class _AdminClientesViewState extends State<AdminClientesView> {
         backgroundColor: NaranjaTheme.primaryOrange,
         onPressed: _abrirModalNuevoCliente,
         icon: const Icon(Icons.person_add_rounded, color: Colors.white),
-        label: const Text('Nuevo Cliente', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        label: const Text('Nuevo Cliente',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(28),
@@ -146,7 +166,10 @@ class _AdminClientesViewState extends State<AdminClientesView> {
           children: [
             const Text(
               'Directorio de Clientes',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: NaranjaTheme.darkCharcoal),
+              style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: NaranjaTheme.darkCharcoal),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -160,23 +183,32 @@ class _AdminClientesViewState extends State<AdminClientesView> {
                   : _error != null
                       ? Center(child: Text('Error: $_error'))
                       : _clientes.isEmpty
-                          ? const Center(child: Text('No hay clientes registrados todavía.'))
+                          ? const Center(
+                              child:
+                                  Text('No hay clientes registrados todavía.'))
                           : ListView.separated(
                               itemCount: _clientes.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
                               itemBuilder: (_, i) {
                                 final c = _clientes[i];
                                 final empresa = (c['empresa'] ?? '').toString();
                                 return Card(
                                   elevation: 0,
                                   color: NaranjaTheme.surfaceWhite,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18)),
                                   child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 12),
                                     leading: CircleAvatar(
-                                      backgroundColor: NaranjaTheme.primaryOrange.withValues(alpha: 0.14),
+                                      backgroundColor: NaranjaTheme
+                                          .primaryOrange
+                                          .withValues(alpha: 0.14),
                                       child: Text(
-                                        (c['nombre'] ?? 'C').toString()[0].toUpperCase(),
+                                        (c['nombre'] ?? 'C')
+                                            .toString()[0]
+                                            .toUpperCase(),
                                         style: const TextStyle(
                                           color: NaranjaTheme.primaryOrange,
                                           fontWeight: FontWeight.w800,
@@ -184,14 +216,19 @@ class _AdminClientesViewState extends State<AdminClientesView> {
                                       ),
                                     ),
                                     title: Text(
-                                      empresa.isNotEmpty ? '${c['nombre']} • $empresa' : '${c['nombre']}',
-                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                      empresa.isNotEmpty
+                                          ? '${c['nombre']} • $empresa'
+                                          : '${c['nombre']}',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700),
                                     ),
                                     subtitle: Padding(
                                       padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         'Email: ${c['email']}  •  Tel: ${c['telefono']}\nDirección de facturación: ${c['direccion']}',
-                                        style: const TextStyle(fontSize: 12.5, color: NaranjaTheme.mutedSlate),
+                                        style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: NaranjaTheme.mutedSlate),
                                       ),
                                     ),
                                     isThreeLine: true,

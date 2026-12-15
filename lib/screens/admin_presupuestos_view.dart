@@ -27,10 +27,12 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
       _error = null;
     });
     try {
-      final presupuestos = await ApiService.getDocumentosAdmin(tipo: 'presupuesto');
-      final clientes = await ApiService.getClientes();
-      _presupuestos = presupuestos;
-      _clientes = clientes;
+      final res = await Future.wait([
+        ApiService.getDocumentosAdmin(tipo: 'presupuesto'),
+        ApiService.getClientes(),
+      ]);
+      _presupuestos = res[0];
+      _clientes = res[1];
     } catch (e) {
       _error = e.toString().replaceAll('Exception: ', '');
     }
@@ -40,7 +42,9 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
   void _abrirModalPresupuesto() {
     if (_clientes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Registra primero un cliente antes de crear un presupuesto.')),
+        const SnackBar(
+            content: Text(
+                'Registra primero un cliente antes de crear un presupuesto.')),
       );
       return;
     }
@@ -56,8 +60,10 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
           backgroundColor: NaranjaTheme.surfaceWhite,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Crear Presupuesto', style: TextStyle(fontWeight: FontWeight.w800)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('Crear Presupuesto',
+              style: TextStyle(fontWeight: FontWeight.w800)),
           content: SizedBox(
             width: 480,
             child: Form(
@@ -69,7 +75,8 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
                   children: [
                     DropdownButtonFormField<Map<String, dynamic>>(
                       value: clienteSel,
-                      decoration: const InputDecoration(labelText: 'Cliente Asociado *'),
+                      decoration: const InputDecoration(
+                          labelText: 'Cliente Asociado *'),
                       items: _clientes
                           .map((c) => DropdownMenuItem(
                                 value: c,
@@ -77,7 +84,8 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
                               ))
                           .toList(),
                       onChanged: (v) => setModalState(() => clienteSel = v),
-                      validator: (v) => v == null ? 'Debes asociar un cliente' : null,
+                      validator: (v) =>
+                          v == null ? 'Debes asociar un cliente' : null,
                     ),
                     if (clienteSel != null) ...[
                       const SizedBox(height: 10),
@@ -90,28 +98,41 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
                         ),
                         child: Text(
                           'Email: ${clienteSel!['email']}\nTeléfono: ${clienteSel!['telefono']}\nDirección de facturación: ${clienteSel!['direccion']}',
-                          style: const TextStyle(fontSize: 12, color: NaranjaTheme.darkCharcoal),
+                          style: const TextStyle(
+                              fontSize: 12, color: NaranjaTheme.darkCharcoal),
                         ),
                       ),
                     ],
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: tituloCtrl,
-                      decoration: const InputDecoration(labelText: 'Título del Presupuesto *'),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Campo obligatorio' : null,
+                      decoration: const InputDecoration(
+                          labelText: 'Título del Presupuesto *'),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Campo obligatorio'
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: descItemCtrl,
-                      decoration: const InputDecoration(labelText: 'Descripción del Servicio / Concepto *'),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Campo obligatorio' : null,
+                      decoration: const InputDecoration(
+                          labelText: 'Descripción del Servicio / Concepto *'),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Campo obligatorio'
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: precioItemCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Total Presupuestado (USD) *', prefixText: '\$ '),
-                      validator: (v) => (v == null || double.tryParse(v) == null) ? 'Ingresa un monto válido' : null,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                          labelText: 'Total Presupuestado (USD) *',
+                          prefixText: '\$ '),
+                      validator: (v) =>
+                          (v == null || double.tryParse(v) == null)
+                              ? 'Ingresa un monto válido'
+                              : null,
                     ),
                   ],
                 ),
@@ -119,10 +140,13 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar')),
             ElevatedButton(
               onPressed: () async {
-                if (!formKey.currentState!.validate() || clienteSel == null) return;
+                if (!formKey.currentState!.validate() || clienteSel == null)
+                  return;
                 try {
                   await ApiService.crearPresupuestoAdmin(
                     usuarioId: int.parse(clienteSel!['id'].toString()),
@@ -140,7 +164,9 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
                 } catch (e) {
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+                    SnackBar(
+                        content:
+                            Text(e.toString().replaceAll('Exception: ', ''))),
                   );
                 }
               },
@@ -160,7 +186,8 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
         backgroundColor: NaranjaTheme.primaryOrange,
         onPressed: _abrirModalPresupuesto,
         icon: const Icon(Icons.request_quote_rounded, color: Colors.white),
-        label: const Text('Nuevo Presupuesto', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        label: const Text('Nuevo Presupuesto',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(28),
@@ -169,7 +196,10 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
           children: [
             const Text(
               'Presupuestos Asociados a Clientes',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: NaranjaTheme.darkCharcoal),
+              style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: NaranjaTheme.darkCharcoal),
             ),
             const SizedBox(height: 4),
             const Text(
@@ -183,27 +213,35 @@ class _AdminPresupuestosViewState extends State<AdminPresupuestosView> {
                   : _error != null
                       ? Center(child: Text('Error: $_error'))
                       : _presupuestos.isEmpty
-                          ? const Center(child: Text('No hay presupuestos registrados todavía.'))
+                          ? const Center(
+                              child: Text(
+                                  'No hay presupuestos registrados todavía.'))
                           : ListView.separated(
                               itemCount: _presupuestos.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
                               itemBuilder: (_, i) {
                                 final p = _presupuestos[i];
                                 return Card(
                                   elevation: 0,
                                   color: NaranjaTheme.surfaceWhite,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18)),
                                   child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 12),
                                     title: Text(
                                       '${p['titulo']}  —  \$${p['total']}',
-                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700),
                                     ),
                                     subtitle: Padding(
                                       padding: const EdgeInsets.only(top: 4),
                                       child: Text(
                                         'Cliente: ${p['cliente_nombre']} (${p['cliente_email']} • ${p['cliente_telefono']})\nFacturación: ${p['direccion_facturacion']}',
-                                        style: const TextStyle(fontSize: 12.5, color: NaranjaTheme.mutedSlate),
+                                        style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: NaranjaTheme.mutedSlate),
                                       ),
                                     ),
                                     isThreeLine: true,
