@@ -38,7 +38,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
         });
       } else {
         setState(() {
-          _error = 'Error HTTP ${res.statusCode} al cargar servicios';
+          _error = 'Error HTTP ${res.statusCode}: ${res.body}';
           _loading = false;
         });
       }
@@ -59,36 +59,83 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
     required String ciclo,
     required bool activo,
   }) async {
-    final payload = jsonEncode({
-      if (id != null) 'id': id,
-      'nombre': nombre,
-      'categoria': categoria,
-      'descripcion': descripcion,
-      'precio': precio,
-      'ciclo': ciclo,
-      'activo': activo ? 1 : 0,
-    });
+    try {
+      final payload = jsonEncode({
+        if (id != null) 'id': id,
+        'nombre': nombre,
+        'categoria': categoria,
+        'descripcion': descripcion,
+        'precio': precio,
+        'ciclo': ciclo,
+        'activo': activo ? 1 : 0,
+      });
 
-    final uri = id == null
-        ? Uri.parse('$_baseUrl?recurso=servicios')
-        : Uri.parse('$_baseUrl?recurso=servicios&id=$id');
+      final uri = id == null
+          ? Uri.parse('$_baseUrl?recurso=servicios')
+          : Uri.parse('$_baseUrl?recurso=servicios&id=$id');
 
-    final res = id == null
-        ? await http.post(uri,
-            headers: {'Content-Type': 'application/json'}, body: payload)
-        : await http.put(uri,
-            headers: {'Content-Type': 'application/json'}, body: payload);
+      final res = id == null
+          ? await http.post(uri,
+              headers: {'Content-Type': 'application/json'}, body: payload)
+          : await http.put(uri,
+              headers: {'Content-Type': 'application/json'}, body: payload);
 
-    if (res.statusCode == 200) {
-      await _cargarServicios();
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        await _cargarServicios();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Servicio guardado correctamente'),
+              backgroundColor: Color(0xFF047857),
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content:
+                  Text('Error al guardar (${res.statusCode}): ${res.body}'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error de red: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
   Future<void> _eliminarServicio(int id) async {
-    final res =
-        await http.delete(Uri.parse('$_baseUrl?recurso=servicios&id=$id'));
-    if (res.statusCode == 200) {
-      await _cargarServicios();
+    try {
+      final res =
+          await http.delete(Uri.parse('$_baseUrl?recurso=servicios&id=$id'));
+      if (res.statusCode == 200) {
+        await _cargarServicios();
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al eliminar (${res.statusCode}): ${res.body}'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error de red: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
