@@ -1,6 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../theme/naranja_theme.dart';
-import '../services/api_service.dart';
+import 'package:http/http.dart' as http;
 
 class AdminServiciosView extends StatefulWidget {
   const AdminServiciosView({super.key});
@@ -10,258 +10,225 @@ class AdminServiciosView extends StatefulWidget {
 }
 
 class _AdminServiciosViewState extends State<AdminServiciosView> {
-  List<Map<String, dynamic>> _servicios = [];
-  List<Map<String, dynamic>> _clientes = [];
-  bool _cargando = true;
-  String? _error;
+  static const String _baseUrl =
+      'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/api.php';
 
-  final List<String> _tiposServicio = [
-    'Hosting',
-    'VPS',
-    'Servidor Dedicado',
-    'Cloud Hosting',
-    'Dominios',
-  ];
+  List<Map<String, dynamic>> _servicios = [];
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _cargar();
+    _cargarServicios();
   }
 
-  Future<void> _cargar() async {
+  Future<void> _cargarServicios() async {
     setState(() {
-      _cargando = true;
+      _loading = true;
       _error = null;
     });
     try {
-      final res = await Future.wait([
-        ApiService.getServiciosAdmin(),
-        ApiService.getClientes(),
-      ]);
-      _servicios = res[0];
-      _clientes = res[1];
+      final res = await http.get(Uri.parse('$_baseUrl?recurso=servicios'));
+      if (res.statusCode == 200) {
+        final List<dynamic> decoded = jsonDecode(res.body);
+        setState(() {
+          _servicios = decoded.cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      } else {
+        setState(() {
+          _error = 'Error HTTP ${res.statusCode} al cargar servicios';
+          _loading = false;
+        });
+      }
     } catch (e) {
-      _error = e.toString().replaceAll('Exception: ', '');
+      setState(() {
+        _error = 'Error de conexión: $e';
+        _loading = false;
+      });
     }
-    if (mounted) setState(() => _cargando = false);
   }
 
-  void _abrirModalServicio() {
-    if (_clientes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'Primero debes registrar al menos un cliente en la pestaña Clientes.')),
-      );
-      return;
+  Future<void> _guardarServicio({
+    int? id,
+    required String nombre,
+    required String categoria,
+    required String descripcion,
+    required double precio,
+    required String ciclo,
+    required bool activo,
+  }) async {
+    final payload = jsonEncode({
+      if (id != null) 'id': id,
+      'nombre': nombre,
+      'categoria': categoria,
+      'descripcion': descripcion,
+      'precio': precio,
+      'ciclo': ciclo,
+      'activo': activo ? 1 : 0,
+    });
+
+    final uri = id == null
+        ? Uri.parse('$_baseUrl?recurso=servicios')
+        : Uri.parse('$_baseUrl?recurso=servicios&id=$id');
+
+    final res = id == null
+        ? await http.post(uri,
+            headers: {'Content-Type': 'application/json'}, body: payload)
+        : await http.put(uri,
+            headers: {'Content-Type': 'application/json'}, body: payload);
+
+    if (res.statusCode == 200) {
+      await _cargarServicios();
     }
+  }
 
-    final formKey = GlobalKey<FormState>();
-    int? clienteId = int.tryParse(_clientes.first['id'].toString());
-    String tipoServicio = 'Hosting';
-    String modalidad = 'periodico';
-    String ciclo = 'mensual';
-    bool activo = true;
+  Future<void> _eliminarServicio(int id) async {
+    final res =
+        await http.delete(Uri.parse('$_baseUrl?recurso=servicios&id=$id'));
+    if (res.statusCode == 200) {
+      await _cargarServicios();
+    }
+  }
 
-    final nombreCtrl = TextEditingController();
-    final dominioCtrl = TextEditingController();
-    final inicialCtrl = TextEditingController();
-    final periodicoCtrl = TextEditingController();
+  void _abrirModalServicio([Map<String, dynamic>? servicio]) {
+    final isEdit = servicio != null;
+    final nombreCtrl =
+        TextEditingController(text: servicio?['nombre']?.toString() ?? '');
+    final categoriaCtrl = TextEditingController(
+        text: servicio?['categoria']?.toString() ?? 'Desarrollo Web');
+    final descCtrl =
+        TextEditingController(text: servicio?['descripcion']?.toString() ?? '');
+    final precioCtrl =
+        TextEditingController(text: servicio?['precio']?.toString() ?? '');
+    String ciclo = servicio?['ciclo']?.toString() ?? 'mensual';
+    bool activo = (servicio?['activo']?.toString() ?? '1') == '1';
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: NaranjaTheme.surfaceWhite,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Registrar Servicio',
-              style: TextStyle(fontWeight: FontWeight.w800)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isEdit ? 'Editar Servicio' : 'Nuevo Servicio en Catálogo',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
           content: SizedBox(
-            width: 480,
-            child: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<int>(
-                      value: clienteId,
-                      decoration: const InputDecoration(
-                          labelText: 'Cliente Asociado *'),
-                      items: _clientes
-                          .map((c) => DropdownMenuItem<int>(
-                                value: int.parse(c['id'].toString()),
-                                child: Text('${c['nombre']} (${c['email']})'),
-                              ))
-                          .toList(),
-                      onChanged: (v) => setModalState(() => clienteId = v),
-                      validator: (v) =>
-                          v == null ? 'Selecciona un cliente' : null,
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nombreCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre del servicio *',
+                      hintText: 'Ej. Paquete Web + Hosting + Dominio',
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: tipoServicio,
-                      decoration: const InputDecoration(
-                          labelText: 'Tipo de Servicio *'),
-                      items: _tiposServicio
-                          .map(
-                              (t) => DropdownMenuItem(value: t, child: Text(t)))
-                          .toList(),
-                      onChanged: (v) => setModalState(() => tipoServicio = v!),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: nombreCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Nombre del Plan / Servicio *'),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Campo obligatorio'
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: dominioCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Dominio o IP Asociada (opcional)'),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: modalidad,
-                      decoration: const InputDecoration(
-                          labelText: 'Modalidad de Pago *'),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'unico',
-                            child: Text('Pago de una sola vez')),
-                        DropdownMenuItem(
-                            value: 'periodico',
-                            child: Text('Pagos periódicos')),
-                        DropdownMenuItem(
-                          value: 'inicial_y_periodico',
-                          child: Text('Pago inicial + Pagos periódicos'),
-                        ),
-                      ],
-                      onChanged: (v) => setModalState(() => modalidad = v!),
-                    ),
-                    const SizedBox(height: 12),
-                    if (modalidad == 'unico' ||
-                        modalidad == 'inicial_y_periodico') ...[
-                      TextFormField(
-                        controller: inicialCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        decoration: InputDecoration(
-                          labelText: modalidad == 'unico'
-                              ? 'Monto Único (USD) *'
-                              : 'Monto Pago Inicial (USD) *',
-                          prefixText: '\$ ',
-                        ),
-                        validator: (v) =>
-                            (v == null || double.tryParse(v) == null)
-                                ? 'Ingresa un monto válido'
-                                : null,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (modalidad == 'periodico' ||
-                        modalidad == 'inicial_y_periodico') ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: periodicoCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                              decoration: const InputDecoration(
-                                labelText: 'Monto Periódico (USD) *',
-                                prefixText: '\$ ',
-                              ),
-                              validator: (v) =>
-                                  (v == null || double.tryParse(v) == null)
-                                      ? 'Monto válido'
-                                      : null,
-                            ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: categoriaCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Categoría',
+                            hintText: 'Web, Apps, Branding, Ads',
+                            border: OutlineInputBorder(),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: ciclo,
-                              decoration:
-                                  const InputDecoration(labelText: 'Ciclo'),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'mensual', child: Text('Mensual')),
-                                DropdownMenuItem(
-                                    value: 'trimestral',
-                                    child: Text('Trimestral')),
-                                DropdownMenuItem(
-                                    value: 'semestral',
-                                    child: Text('Semestral')),
-                                DropdownMenuItem(
-                                    value: 'anual', child: Text('Anual')),
-                              ],
-                              onChanged: (v) => setModalState(() => ciclo = v!),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: precioCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Precio base (USD) *',
+                            prefixText: '\$ ',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
                     ],
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: NaranjaTheme.primaryOrange,
-                      title: const Text('Servicio Activo',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(activo
-                          ? 'Activo y operativo'
-                          : 'Desactivado / Suspendido'),
-                      value: activo,
-                      onChanged: (v) => setModalState(() => activo = v),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    value: ['unico', 'mensual', 'anual'].contains(ciclo)
+                        ? ciclo
+                        : 'mensual',
+                    decoration: const InputDecoration(
+                      labelText: 'Ciclo de facturación',
+                      border: OutlineInputBorder(),
                     ),
-                  ],
-                ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'unico', child: Text('Pago único')),
+                      DropdownMenuItem(
+                          value: 'mensual', child: Text('Mensual')),
+                      DropdownMenuItem(value: 'anual', child: Text('Anual')),
+                    ],
+                    onChanged: (v) =>
+                        setModalState(() => ciclo = v ?? 'mensual'),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Descripción / Entregables',
+                      hintText:
+                          'Incluye hosting 1 año, dominio .com, 3 correos...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: const Color(0xFFF97316),
+                    title: const Text('Servicio disponible para contratación'),
+                    value: activo,
+                    onChanged: (v) => setModalState(() => activo = v),
+                  ),
+                ],
               ),
             ),
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancelar')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF97316),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
               onPressed: () async {
-                if (!formKey.currentState!.validate() || clienteId == null)
-                  return;
-                try {
-                  await ApiService.crearServicioAdmin(
-                    usuarioId: clienteId!,
-                    tipoServicio: tipoServicio,
-                    nombreServicio: nombreCtrl.text,
-                    dominioAsociado: dominioCtrl.text,
-                    modalidadPago: modalidad,
-                    montoInicial: modalidad == 'periodico'
-                        ? 0.0
-                        : double.parse(inicialCtrl.text),
-                    montoPeriodico: modalidad == 'unico'
-                        ? 0.0
-                        : double.parse(periodicoCtrl.text),
-                    cicloFacturacion: ciclo,
-                    activo: activo,
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _cargar();
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content:
-                            Text(e.toString().replaceAll('Exception: ', ''))),
-                  );
-                }
+                if (nombreCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx);
+                await _guardarServicio(
+                  id: isEdit ? int.tryParse(servicio['id'].toString()) : null,
+                  nombre: nombreCtrl.text.trim(),
+                  categoria: categoriaCtrl.text.trim().isEmpty
+                      ? 'General'
+                      : categoriaCtrl.text.trim(),
+                  descripcion: descCtrl.text.trim(),
+                  precio:
+                      double.tryParse(precioCtrl.text.replaceAll(',', '.')) ??
+                          0.0,
+                  ciclo: ciclo,
+                  activo: activo,
+                );
               },
-              child: const Text('Guardar Servicio'),
+              child: Text(isEdit ? 'Guardar Cambios' : 'Crear Servicio'),
             ),
           ],
         ),
@@ -269,140 +236,224 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
     );
   }
 
-  String _descripcionCobro(Map<String, dynamic> s) {
-    final mod = (s['modalidad_pago'] ?? 'periodico').toString();
-    if (mod == 'unico') return 'Pago único: \$${s['monto_inicial']}';
-    if (mod == 'inicial_y_periodico') {
-      return 'Inicial: \$${s['monto_inicial']} + \$${s['monto_periodico']} (${s['ciclo_facturacion']})';
-    }
-    return '\$${s['monto_periodico']} / ${s['ciclo_facturacion']}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFF5F5F7),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: NaranjaTheme.primaryOrange,
-        onPressed: _abrirModalServicio,
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
+        onPressed: () => _abrirModalServicio(),
+        backgroundColor: const Color(0xFFF97316),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
         label: const Text('Nuevo Servicio',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Administración de Servicios',
-              style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: NaranjaTheme.darkCharcoal),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Catálogo de Servicios',
+                      style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1D1D1F)),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Crea y gestiona los servicios disponibles de La Naranja Marketing para asignar a clientes.',
+                      style: TextStyle(fontSize: 14, color: Color(0xFF6E6E73)),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  onPressed: _cargarServicios,
+                  tooltip: 'Recargar catálogo',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'Hosting, VPS, Servidor Dedicado, Cloud Hosting y Dominios • Activa o desactiva servicios en tiempo real',
-              style: TextStyle(fontSize: 13.5, color: NaranjaTheme.mutedSlate),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Expanded(
-              child: _cargando
-                  ? const Center(child: CircularProgressIndicator())
+              child: _loading
+                  ? const Center(
+                      child:
+                          CircularProgressIndicator(color: Color(0xFFF97316)))
                   : _error != null
-                      ? Center(child: Text('Error: $_error'))
+                      ? Center(
+                          child: Text(_error!,
+                              style: const TextStyle(color: Colors.red)))
                       : _servicios.isEmpty
-                          ? const Center(
-                              child:
-                                  Text('No hay servicios registrados todavía.'))
-                          : ListView.separated(
-                              itemCount: _servicios.length,
-                              separatorBuilder: (_, __) =>
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.layers_outlined,
+                                      size: 52, color: Color(0xFF8E8E93)),
                                   const SizedBox(height: 12),
-                              itemBuilder: (_, i) {
-                                final s = _servicios[i];
-                                final estaActivo =
-                                    s['activo'].toString() == '1';
-                                return Card(
-                                  elevation: 0,
-                                  color: NaranjaTheme.surfaceWhite,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(18)),
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 20, vertical: 12),
-                                    title: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: NaranjaTheme.primaryOrange
-                                                .withValues(alpha: 0.14),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            (s['tipo_servicio'] ?? 'Hosting')
-                                                .toString(),
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: NaranjaTheme.primaryOrange,
+                                  const Text(
+                                    'Aún no hay servicios creados en el catálogo',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ElevatedButton.icon(
+                                    onPressed: () => _abrirModalServicio(),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF97316),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Crear primer servicio'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : GridView.builder(
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 420,
+                                mainAxisExtent: 225,
+                                crossAxisSpacing: 18,
+                                mainAxisSpacing: 18,
+                              ),
+                              itemCount: _servicios.length,
+                              itemBuilder: (context, index) {
+                                final s = _servicios[index];
+                                final activo = s['activo'].toString() == '1';
+                                final clientesCount = int.tryParse(
+                                        s['clientes_activos']?.toString() ??
+                                            '0') ??
+                                    0;
+
+                                return Container(
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                        color: Colors.black.withOpacity(0.06)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFFF7ED),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              s['categoria']?.toString() ??
+                                                  'General',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFFF97316),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            (s['nombre_servicio'] ?? '')
-                                                .toString(),
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w700),
+                                          const Spacer(),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: activo
+                                                  ? const Color(0xFFECFDF5)
+                                                  : const Color(0xFFF3F4F6),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              activo ? 'Activo' : 'Inactivo',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: activo
+                                                    ? const Color(0xFF047857)
+                                                    : const Color(0xFF6B7280),
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    subtitle: Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Text(
-                                        'Cliente: ${s['cliente_nombre']}  •  ${_descripcionCobro(s)}',
-                                        style: const TextStyle(
-                                            fontSize: 13,
-                                            color: NaranjaTheme.mutedSlate),
+                                        ],
                                       ),
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          estaActivo ? 'Activo' : 'Inactivo',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: estaActivo
-                                                ? Colors.green.shade700
-                                                : NaranjaTheme.mutedSlate,
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        s['nombre']?.toString() ?? '',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1D1D1F),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Expanded(
+                                        child: Text(
+                                          (s['descripcion']
+                                                      ?.toString()
+                                                      .isNotEmpty ??
+                                                  false)
+                                              ? s['descripcion'].toString()
+                                              : 'Sin descripción detallada.',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFF6E6E73)),
+                                        ),
+                                      ),
+                                      const Divider(height: 16),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            '\$${s['precio']} / ${s['ciclo']}',
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF1D1D1F),
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Switch(
-                                          activeColor:
-                                              NaranjaTheme.primaryOrange,
-                                          value: estaActivo,
-                                          onChanged: (val) async {
-                                            await ApiService
-                                                .cambiarEstadoServicio(
-                                              servicioId:
-                                                  int.parse(s['id'].toString()),
-                                              activo: val,
-                                            );
-                                            _cargar();
-                                          },
-                                        ),
-                                      ],
-                                    ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            '• $clientesCount activos',
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF6E6E73)),
+                                          ),
+                                          const Spacer(),
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 19),
+                                            onPressed: () =>
+                                                _abrirModalServicio(s),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 19,
+                                                color: Colors.redAccent),
+                                            onPressed: () => _eliminarServicio(
+                                                int.parse(s['id'].toString())),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 );
                               },
