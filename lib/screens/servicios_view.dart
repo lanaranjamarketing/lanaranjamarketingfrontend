@@ -63,7 +63,8 @@ class _ServiciosViewState extends State<ServiciosView> {
               children: [
                 Text('Error al cargar servicios: ${snapshot.error}'),
                 const SizedBox(height: 12),
-                ElevatedButton(onPressed: _recargar, child: const Text('Reintentar')),
+                ElevatedButton(
+                    onPressed: _recargar, child: const Text('Reintentar')),
               ],
             ),
           );
@@ -99,7 +100,8 @@ class _ServiciosViewState extends State<ServiciosView> {
                       const SizedBox(height: 4),
                       const Text(
                         'Resumen de tus activos digitales y servicios contratados',
-                        style: TextStyle(color: NaranjaTheme.mutedSlate, fontSize: 14),
+                        style: TextStyle(
+                            color: NaranjaTheme.mutedSlate, fontSize: 14),
                       ),
                     ],
                   ),
@@ -169,7 +171,8 @@ class _ServiciosViewState extends State<ServiciosView> {
                         ? 3
                         : (constraints.maxWidth > 600 ? 2 : 1);
                     final anchoTarjeta =
-                        (constraints.maxWidth - (16 * (columnas - 1))) / columnas;
+                        (constraints.maxWidth - (16 * (columnas - 1))) /
+                            columnas;
 
                     return Wrap(
                       spacing: 16,
@@ -184,13 +187,15 @@ class _ServiciosViewState extends State<ServiciosView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
                                           color: NaranjaTheme.softOrangeBg,
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                         ),
                                         child: Icon(
                                           _iconoCategoria(srv.categoria),
@@ -231,10 +236,12 @@ class _ServiciosViewState extends State<ServiciosView> {
                                   ],
                                   const Divider(height: 28),
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           const Text(
                                             'Tarifa',
@@ -253,7 +260,8 @@ class _ServiciosViewState extends State<ServiciosView> {
                                         ],
                                       ),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
                                         children: [
                                           const Text(
                                             'Renovación',
@@ -299,7 +307,8 @@ class _ServiciosViewState extends State<ServiciosView> {
       width: 250,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: destacada ? NaranjaTheme.darkCharcoal : NaranjaTheme.surfaceWhite,
+        color:
+            destacada ? NaranjaTheme.darkCharcoal : NaranjaTheme.surfaceWhite,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
       ),

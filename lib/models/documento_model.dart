@@ -18,7 +18,8 @@ class DocumentoItemModel {
       id: json['id'] != null ? int.tryParse(json['id'].toString()) : null,
       descripcion: json['descripcion'] ?? '',
       cantidad: int.tryParse(json['cantidad'].toString()) ?? 1,
-      precioUnitario: double.tryParse(json['precio_unitario'].toString()) ?? 0.0,
+      precioUnitario:
+          double.tryParse(json['precio_unitario'].toString()) ?? 0.0,
     );
   }
 

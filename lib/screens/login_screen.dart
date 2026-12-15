@@ -150,7 +150,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         child: Text(
                           _errorMensaje!,
-                          style: TextStyle(color: Colors.red.shade800, fontSize: 13),
+                          style: TextStyle(
+                              color: Colors.red.shade800, fontSize: 13),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -162,8 +163,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         labelText: 'Correo electrónico',
                         prefixIcon: Icon(Icons.email_outlined, size: 20),
                       ),
-                      validator: (v) =>
-                          (v == null || !v.contains('@')) ? 'Ingresa un correo válido' : null,
+                      validator: (v) => (v == null || !v.contains('@'))
+                          ? 'Ingresa un correo válido'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -175,14 +177,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         prefixIcon: const Icon(Icons.lock_outline, size: 20),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _ocultarPass ? Icons.visibility_off : Icons.visibility,
+                            _ocultarPass
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                             size: 20,
                           ),
-                          onPressed: () => setState(() => _ocultarPass = !_ocultarPass),
+                          onPressed: () =>
+                              setState(() => _ocultarPass = !_ocultarPass),
                         ),
                       ),
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Ingresa tu contraseña' : null,
+                      validator: (v) => (v == null || v.isEmpty)
+                          ? 'Ingresa tu contraseña'
+                          : null,
                     ),
                     const SizedBox(height: 24),
                     ElevatedButton(
@@ -202,7 +208,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Text(
                       'Hazleton, PA • +1 347 7976771',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: NaranjaTheme.mutedSlate),
+                      style: TextStyle(
+                          fontSize: 12, color: NaranjaTheme.mutedSlate),
                     ),
                   ],
                 ),

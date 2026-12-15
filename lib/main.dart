@@ -48,7 +48,8 @@ class _AuthGateState extends State<_AuthGate> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(color: NaranjaTheme.primaryOrange),
+              child:
+                  CircularProgressIndicator(color: NaranjaTheme.primaryOrange),
             ),
           );
         }

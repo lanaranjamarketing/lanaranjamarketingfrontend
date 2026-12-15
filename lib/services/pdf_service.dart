@@ -65,7 +65,8 @@ class PdfService {
                 ],
               ),
               pw.Container(
-                padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: pw.BoxDecoration(
                   color: lightBg,
                   borderRadius: pw.BorderRadius.circular(10),
@@ -164,14 +165,20 @@ class PdfService {
               borderRadius: pw.BorderRadius.circular(6),
             ),
             cellStyle: pw.TextStyle(fontSize: 10, color: darkColor),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             columnWidths: {
               0: const pw.FlexColumnWidth(4),
               1: const pw.FlexColumnWidth(1),
               2: const pw.FlexColumnWidth(1.5),
               3: const pw.FlexColumnWidth(1.5),
             },
-            headers: ['Descripción del Servicio', 'Cant.', 'Precio Unit.', 'Total'],
+            headers: [
+              'Descripción del Servicio',
+              'Cant.',
+              'Precio Unit.',
+              'Total'
+            ],
             data: documento.items.map((item) {
               return [
                 item.descripcion,
@@ -192,9 +199,11 @@ class PdfService {
                 width: 210,
                 child: pw.Column(
                   children: [
-                    _filaTotal('Subtotal:', _currency.format(documento.subtotal), grayColor),
+                    _filaTotal('Subtotal:',
+                        _currency.format(documento.subtotal), grayColor),
                     pw.SizedBox(height: 4),
-                    _filaTotal('Impuestos:', _currency.format(documento.impuesto), grayColor),
+                    _filaTotal('Impuestos:',
+                        _currency.format(documento.impuesto), grayColor),
                     pw.Divider(color: amberColor),
                     _filaTotal(
                       'TOTAL USD:',

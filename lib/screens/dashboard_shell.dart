@@ -85,7 +85,8 @@ class _DashboardShellState extends State<DashboardShell> {
                           gradient: NaranjaTheme.orangeGradient,
                           borderRadius: BorderRadius.circular(11),
                         ),
-                        child: const Icon(Icons.hub_rounded, color: Colors.white, size: 20),
+                        child: const Icon(Icons.hub_rounded,
+                            color: Colors.white, size: 20),
                       ),
                       const SizedBox(width: 10),
                       const Column(

@@ -74,7 +74,8 @@ class _FacturacionViewState extends State<FacturacionView> {
                   SizedBox(height: 4),
                   Text(
                     'Genera cotizaciones, emite facturas y descarga tus comprobantes en PDF',
-                    style: TextStyle(color: NaranjaTheme.mutedSlate, fontSize: 14),
+                    style:
+                        TextStyle(color: NaranjaTheme.mutedSlate, fontSize: 14),
                   ),
                 ],
               ),
@@ -82,12 +83,14 @@ class _FacturacionViewState extends State<FacturacionView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: () => _abrirFormularioNuevoDocumento('presupuesto'),
+                    onPressed: () =>
+                        _abrirFormularioNuevoDocumento('presupuesto'),
                     icon: const Icon(Icons.request_quote_outlined, size: 18),
                     label: const Text('Nuevo Presupuesto'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: NaranjaTheme.darkCharcoal,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -124,7 +127,8 @@ class _FacturacionViewState extends State<FacturacionView> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(color: NaranjaTheme.primaryOrange),
+                    child: CircularProgressIndicator(
+                        color: NaranjaTheme.primaryOrange),
                   );
                 }
                 if (snapshot.hasError) {
@@ -155,7 +159,8 @@ class _FacturacionViewState extends State<FacturacionView> {
                     final doc = docs[index];
                     return Card(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 16),
                         child: Row(
                           children: [
                             Container(
@@ -197,7 +202,8 @@ class _FacturacionViewState extends State<FacturacionView> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: NaranjaTheme.backgroundLight,
-                                          borderRadius: BorderRadius.circular(999),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
                                         ),
                                         child: Text(
                                           doc.estado,
@@ -235,7 +241,8 @@ class _FacturacionViewState extends State<FacturacionView> {
                                 documento: doc,
                                 cliente: widget.usuario,
                               ),
-                              icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                              icon: const Icon(Icons.picture_as_pdf_rounded,
+                                  size: 18),
                               label: const Text('PDF'),
                             ),
                           ],
@@ -291,7 +298,8 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
 
   final List<Map<String, TextEditingController>> _lineas = [
     {
-      'desc': TextEditingController(text: 'Diseño Web Corporativo + Dominio .com'),
+      'desc':
+          TextEditingController(text: 'Diseño Web Corporativo + Dominio .com'),
       'cant': TextEditingController(text: '1'),
       'precio': TextEditingController(text: '59.99'),
     }
@@ -393,7 +401,9 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            _tipo == 'factura' ? 'Generar Nueva Factura' : 'Generar Nuevo Presupuesto',
+            _tipo == 'factura'
+                ? 'Generar Nueva Factura'
+                : 'Generar Nuevo Presupuesto',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
           ),
           DropdownButton<String>(
@@ -401,7 +411,8 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
             underline: const SizedBox(),
             items: const [
               DropdownMenuItem(value: 'factura', child: Text('Factura')),
-              DropdownMenuItem(value: 'presupuesto', child: Text('Presupuesto')),
+              DropdownMenuItem(
+                  value: 'presupuesto', child: Text('Presupuesto')),
             ],
             onChanged: (v) {
               if (v != null) setState(() => _tipo = v);
@@ -425,7 +436,8 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
                         flex: 4,
                         child: TextField(
                           controller: l['desc'],
-                          decoration: const InputDecoration(labelText: 'Servicio / Concepto'),
+                          decoration: const InputDecoration(
+                              labelText: 'Servicio / Concepto'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -443,14 +455,17 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
                         flex: 2,
                         child: TextField(
                           controller: l['precio'],
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(labelText: 'Precio USD'),
+                          decoration:
+                              const InputDecoration(labelText: 'Precio USD'),
                         ),
                       ),
                       if (_lineas.length > 1)
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.redAccent),
                           onPressed: () => setState(() => _lineas.removeAt(i)),
                         ),
                     ],
@@ -484,7 +499,8 @@ class _CrearDocumentoDialogState extends State<_CrearDocumentoDialog> {
                       controller: _impuestoPctCtrl,
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(labelText: 'Impuesto %'),
+                      decoration:
+                          const InputDecoration(labelText: 'Impuesto %'),
                     ),
                   ),
                 ],
