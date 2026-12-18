@@ -80,13 +80,14 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
         : await http.put(uri,
             headers: {'Content-Type': 'application/json'}, body: payload);
 
-    if (res.statusCode == 200) {
+    if (res.statusCode == 200 || res.statusCode == 201) {
       await _cargarVendedores();
     } else if (mounted) {
       final data = jsonDecode(res.body);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(data['error'] ?? 'Error al guardar vendedor'),
+          content:
+              Text(data['error']?.toString() ?? 'Error al guardar vendedor'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -186,7 +187,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: const Color(0xFFF97316),
+                    activeThumbColor: const Color(0xFFF97316),
                     title: const Text('Vendedor activo'),
                     value: activo,
                     onChanged: (v) => setModalState(() => activo = v),
@@ -209,7 +210,9 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
               ),
               onPressed: () async {
                 if (nombreCtrl.text.trim().isEmpty ||
-                    emailCtrl.text.trim().isEmpty) return;
+                    emailCtrl.text.trim().isEmpty) {
+                  return;
+                }
                 Navigator.pop(ctx);
                 await _guardarVendedor(
                   id: isEdit ? int.tryParse(vendedor['id'].toString()) : null,
@@ -334,7 +337,8 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
-                                        color: Colors.black.withOpacity(0.06)),
+                                        color: Colors.black
+                                            .withValues(alpha: 0.06)),
                                   ),
                                   child: Row(
                                     children: [
@@ -446,7 +450,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                                                 BorderRadius.circular(10),
                                             border: Border.all(
                                                 color: const Color(0xFFF97316)
-                                                    .withOpacity(0.4)),
+                                                    .withValues(alpha: 0.4)),
                                           ),
                                           child: Row(
                                             children: [
