@@ -13,7 +13,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
   static const String _baseUrl =
       'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/api.php';
 
-  List<Map<String, dynamic>> _servicios = [];
+  List> _servicios = [];
   bool _loading = true;
   String? _error;
 
@@ -33,12 +33,12 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
       if (res.statusCode == 200) {
         final List<dynamic> decoded = jsonDecode(res.body);
         setState(() {
-          _servicios = decoded.cast<Map<String, dynamic>>();
+          _servicios = decoded.cast>();
           _loading = false;
         });
       } else {
         setState(() {
-          _error = 'Error HTTP ${res.statusCode}: ${res.body}';
+          _error = 'Error HTTP ${res.statusCode} al cargar servicios';
           _loading = false;
         });
       }
@@ -56,86 +56,41 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
     required String categoria,
     required String descripcion,
     required double precio,
+    required double comisionPorcentaje,
     required String ciclo,
     required bool activo,
   }) async {
-    try {
-      final payload = jsonEncode({
-        if (id != null) 'id': id,
-        'nombre': nombre,
-        'categoria': categoria,
-        'descripcion': descripcion,
-        'precio': precio,
-        'ciclo': ciclo,
-        'activo': activo ? 1 : 0,
-      });
+    final payload = jsonEncode({
+      if (id != null) 'id': id,
+      'nombre': nombre,
+      'categoria': categoria,
+      'descripcion': descripcion,
+      'precio': precio,
+      'comision_porcentaje': comisionPorcentaje,
+      'ciclo': ciclo,
+      'activo': activo ? 1 : 0,
+    });
 
-      final uri = id == null
-          ? Uri.parse('$_baseUrl?recurso=servicios')
-          : Uri.parse('$_baseUrl?recurso=servicios&id=$id');
+    final uri = id == null
+        ? Uri.parse('$_baseUrl?recurso=servicios')
+        : Uri.parse('$_baseUrl?recurso=servicios&id=$id');
 
-      final res = id == null
-          ? await http.post(uri,
-              headers: {'Content-Type': 'application/json'}, body: payload)
-          : await http.put(uri,
-              headers: {'Content-Type': 'application/json'}, body: payload);
+    final res = id == null
+        ? await http.post(uri,
+            headers: {'Content-Type': 'application/json'}, body: payload)
+        : await http.put(uri,
+            headers: {'Content-Type': 'application/json'}, body: payload);
 
-      if (res.statusCode == 200 || res.statusCode == 201) {
-        await _cargarServicios();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Servicio guardado correctamente'),
-              backgroundColor: Color(0xFF047857),
-            ),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content:
-                  Text('Error al guardar (${res.statusCode}): ${res.body}'),
-              backgroundColor: Colors.redAccent,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error de red: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+    if (res.statusCode == 200) {
+      await _cargarServicios();
     }
   }
 
   Future<void> _eliminarServicio(int id) async {
-    try {
-      final res =
-          await http.delete(Uri.parse('$_baseUrl?recurso=servicios&id=$id'));
-      if (res.statusCode == 200) {
-        await _cargarServicios();
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al eliminar (${res.statusCode}): ${res.body}'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error de red: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+    final res =
+        await http.delete(Uri.parse('$_baseUrl?recurso=servicios&id=$id'));
+    if (res.statusCode == 200) {
+      await _cargarServicios();
     }
   }
 
@@ -149,6 +104,8 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
         TextEditingController(text: servicio?['descripcion']?.toString() ?? '');
     final precioCtrl =
         TextEditingController(text: servicio?['precio']?.toString() ?? '');
+    final comisionCtrl = TextEditingController(
+        text: servicio?['comision_porcentaje']?.toString() ?? '10');
     String ciclo = servicio?['ciclo']?.toString() ?? 'mensual';
     bool activo = (servicio?['activo']?.toString() ?? '1') == '1';
 
@@ -163,7 +120,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           content: SizedBox(
-            width: 460,
+            width: 480,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -205,23 +162,44 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    value: ['unico', 'mensual', 'anual'].contains(ciclo)
-                        ? ciclo
-                        : 'mensual',
-                    decoration: const InputDecoration(
-                      labelText: 'Ciclo de facturación',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'unico', child: Text('Pago único')),
-                      DropdownMenuItem(
-                          value: 'mensual', child: Text('Mensual')),
-                      DropdownMenuItem(value: 'anual', child: Text('Anual')),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: comisionCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Comisión vendedor (%) *',
+                            suffixText: '%',
+                            hintText: 'Ej. 10',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: ['unico', 'mensual', 'anual'].contains(ciclo)
+                              ? ciclo
+                              : 'mensual',
+                          decoration: const InputDecoration(
+                            labelText: 'Ciclo de facturación',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'unico', child: Text('Pago único')),
+                            DropdownMenuItem(
+                                value: 'mensual', child: Text('Mensual')),
+                            DropdownMenuItem(
+                                value: 'anual', child: Text('Anual')),
+                          ],
+                          onChanged: (v) =>
+                              setModalState(() => ciclo = v ?? 'mensual'),
+                        ),
+                      ),
                     ],
-                    onChanged: (v) =>
-                        setModalState(() => ciclo = v ?? 'mensual'),
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -271,6 +249,9 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                   precio:
                       double.tryParse(precioCtrl.text.replaceAll(',', '.')) ??
                           0.0,
+                  comisionPorcentaje: double.tryParse(
+                          comisionCtrl.text.replaceAll(',', '.')) ??
+                      10.0,
                   ciclo: ciclo,
                   activo: activo,
                 );
@@ -315,7 +296,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Crea y gestiona los servicios disponibles de La Naranja Marketing para asignar a clientes.',
+                      'Gestiona servicios, precios y comisiones para vendedores de La Naranja Marketing.',
                       style: TextStyle(fontSize: 14, color: Color(0xFF6E6E73)),
                     ),
                   ],
@@ -368,7 +349,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 420,
-                                mainAxisExtent: 225,
+                                mainAxisExtent: 250,
                                 crossAxisSpacing: 18,
                                 mainAxisSpacing: 18,
                               ),
@@ -380,6 +361,16 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                                         s['clientes_activos']?.toString() ??
                                             '0') ??
                                     0;
+                                final precio = double.tryParse(
+                                        s['precio']?.toString() ?? '0') ??
+                                    0.0;
+                                final comisionPct = double.tryParse(
+                                        s['comision_porcentaje']?.toString() ??
+                                            '0') ??
+                                    0.0;
+                                final comisionUsd =
+                                    (precio * comisionPct / 100)
+                                        .toStringAsFixed(2);
 
                                 return Container(
                                   padding: const EdgeInsets.all(20),
@@ -462,6 +453,33 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                                           style: const TextStyle(
                                               fontSize: 13,
                                               color: Color(0xFF6E6E73)),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFFF7ED),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                                Icons.percent_rounded,
+                                                size: 14,
+                                                color: Color(0xFFF97316)),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'Comisión vendedor: ${comisionPct.toStringAsFixed(1)}% (\$$comisionUsd)',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFFC2410C),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                       const Divider(height: 16),

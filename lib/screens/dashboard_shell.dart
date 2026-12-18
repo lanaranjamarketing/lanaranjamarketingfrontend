@@ -6,6 +6,7 @@ import 'servicios_view.dart';
 import 'facturacion_view.dart';
 import 'admin_servicios_view.dart';
 import 'admin_clientes_view.dart';
+import 'admin_vendedores_view.dart';
 import 'admin_presupuestos_view.dart';
 import 'login_screen.dart';
 
@@ -20,7 +21,9 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> {
   int _selectedIndex = 0;
 
-  bool get _esAdmin => widget.usuario.rol.toLowerCase() == 'admin';
+  String get _rol => widget.usuario.rol.toLowerCase();
+  bool get _esAdmin => _rol == 'admin';
+  bool get _esVendedor => _rol == 'vendedor';
 
   Future<void> _cerrarSesion() async {
     await ApiService.logout();
@@ -32,22 +35,32 @@ class _DashboardShellState extends State<DashboardShell> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> vistas = _esAdmin
-        ? const [
-            AdminServiciosView(),
-            AdminClientesView(),
-            AdminPresupuestosView(),
-          ]
-        : [
-            ServiciosView(usuario: widget.usuario),
-            FacturacionView(usuario: widget.usuario),
-          ];
+    final List<Widget> vistas;
+    if (_esAdmin) {
+      vistas = const [
+        AdminServiciosView(),
+        AdminClientesView(),
+        AdminVendedoresView(),
+        AdminPresupuestosView(),
+      ];
+    } else if (_esVendedor) {
+      vistas = const [
+        AdminServiciosView(),
+        AdminClientesView(),
+      ];
+    } else {
+      vistas = [
+        ServiciosView(usuario: widget.usuario),
+        FacturacionView(usuario: widget.usuario),
+      ];
+    }
+
+    final safeIndex = _selectedIndex < vistas.length ? _selectedIndex : 0;
 
     return Scaffold(
       backgroundColor: NaranjaTheme.backgroundLight,
       body: Row(
         children: [
-          // Barra Lateral Corporativa Oscura
           Container(
             width: 260,
             color: NaranjaTheme.darkCharcoal,
@@ -55,7 +68,6 @@ class _DashboardShellState extends State<DashboardShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Logo
                 Row(
                   children: [
                     Container(
@@ -98,7 +110,11 @@ class _DashboardShellState extends State<DashboardShell> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    _esAdmin ? 'PANEL ADMINISTRATIVO' : 'MENÚ PRINCIPAL',
+                    _esAdmin
+                        ? 'PANEL ADMINISTRATIVO'
+                        : _esVendedor
+                            ? 'PANEL DE VENDEDOR'
+                            : 'MENÚ PRINCIPAL',
                     style: const TextStyle(
                       color: Colors.white38,
                       fontSize: 11,
@@ -108,23 +124,25 @@ class _DashboardShellState extends State<DashboardShell> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 if (_esAdmin) ...[
                   _navItem(0, Icons.dns_rounded, 'Servicios'),
                   const SizedBox(height: 6),
                   _navItem(1, Icons.people_alt_rounded, 'Clientes'),
                   const SizedBox(height: 6),
-                  _navItem(2, Icons.request_quote_rounded, 'Presupuestos'),
+                  _navItem(2, Icons.badge_rounded, 'Vendedores'),
+                  const SizedBox(height: 6),
+                  _navItem(3, Icons.request_quote_rounded, 'Presupuestos'),
+                ] else if (_esVendedor) ...[
+                  _navItem(0, Icons.layers_rounded, 'Servicios y Comisiones'),
+                  const SizedBox(height: 6),
+                  _navItem(1, Icons.people_alt_rounded, 'Mis Clientes'),
                 ] else ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios Activos'),
                   const SizedBox(height: 6),
-                  _navItem(
-                      1, Icons.receipt_long_rounded, 'Facturas y Presupuestos'),
+                  _navItem(1, Icons.receipt_long_rounded,
+                      'Facturas y Presupuestos'),
                 ],
-
                 const Spacer(),
-
-                // Tarjeta de Perfil Inferior
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -146,13 +164,12 @@ class _DashboardShellState extends State<DashboardShell> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        widget.usuario.empresa.isNotEmpty
-                            ? widget.usuario.empresa
-                            : widget.usuario.email,
+                        widget.usuario.rol.toUpperCase(),
                         style: const TextStyle(
-                            color: Colors.white54, fontSize: 11.5),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                            color: NaranjaTheme.primaryOrange,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1),
                       ),
                       const SizedBox(height: 12),
                       InkWell(
@@ -179,10 +196,8 @@ class _DashboardShellState extends State<DashboardShell> {
               ],
             ),
           ),
-
-          // Contenido Principal
           Expanded(
-            child: vistas[_selectedIndex],
+            child: vistas[safeIndex],
           ),
         ],
       ),
