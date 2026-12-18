@@ -14,7 +14,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
   static const String _baseUrl =
       'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/api.php';
 
-  List> _vendedores = [];
+  List<Map<String, dynamic>> _vendedores = [];
   bool _loading = true;
   String? _error;
 
@@ -34,7 +34,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
       if (res.statusCode == 200) {
         final List<dynamic> decoded = jsonDecode(res.body);
         setState(() {
-          _vendedores = decoded.cast>();
+          _vendedores = decoded.cast<Map<String, dynamic>>();
           _loading = false;
         });
       } else {
@@ -240,9 +240,9 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                   email: emailCtrl.text.trim(),
                   telefono: telCtrl.text.trim(),
                   codigoAfiliado: codigoCtrl.text.trim(),
-                  comisionDefault: double.tryParse(
-                          comisionCtrl.text.replaceAll(',', '.')) ??
-                      10.0,
+                  comisionDefault:
+                      double.tryParse(comisionCtrl.text.replaceAll(',', '.')) ??
+                          10.0,
                   password: passCtrl.text.trim(),
                   activo: activo,
                 );
@@ -496,8 +496,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                                       IconButton(
                                         tooltip: 'Editar vendedor',
                                         icon: const Icon(Icons.edit_outlined),
-                                        onPressed: () =>
-                                            _abrirModalVendedor(v),
+                                        onPressed: () => _abrirModalVendedor(v),
                                       ),
                                       IconButton(
                                         tooltip: 'Eliminar vendedor',

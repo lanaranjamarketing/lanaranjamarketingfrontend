@@ -13,7 +13,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
   static const String _baseUrl =
       'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/api.php';
 
-  List> _servicios = [];
+  List<Map<String, dynamic>> _servicios = [];
   bool _loading = true;
   String? _error;
 
@@ -33,7 +33,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
       if (res.statusCode == 200) {
         final List<dynamic> decoded = jsonDecode(res.body);
         setState(() {
-          _servicios = decoded.cast>();
+          _servicios = decoded.cast<Map<String, dynamic>>();
           _loading = false;
         });
       } else {
@@ -249,9 +249,9 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                   precio:
                       double.tryParse(precioCtrl.text.replaceAll(',', '.')) ??
                           0.0,
-                  comisionPorcentaje: double.tryParse(
-                          comisionCtrl.text.replaceAll(',', '.')) ??
-                      10.0,
+                  comisionPorcentaje:
+                      double.tryParse(comisionCtrl.text.replaceAll(',', '.')) ??
+                          10.0,
                   ciclo: ciclo,
                   activo: activo,
                 );
@@ -368,9 +368,8 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                                         s['comision_porcentaje']?.toString() ??
                                             '0') ??
                                     0.0;
-                                final comisionUsd =
-                                    (precio * comisionPct / 100)
-                                        .toStringAsFixed(2);
+                                final comisionUsd = (precio * comisionPct / 100)
+                                    .toStringAsFixed(2);
 
                                 return Container(
                                   padding: const EdgeInsets.all(20),
@@ -466,8 +465,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView> {
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(
-                                                Icons.percent_rounded,
+                                            const Icon(Icons.percent_rounded,
                                                 size: 14,
                                                 color: Color(0xFFF97316)),
                                             const SizedBox(width: 6),
