@@ -57,7 +57,6 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
     required String email,
     required String telefono,
     required String codigoAfiliado,
-    required double comisionDefault,
     required String password,
     required bool activo,
   }) async {
@@ -67,7 +66,6 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
       'email': email,
       'telefono': telefono,
       'codigo_afiliado': codigoAfiliado.toUpperCase(),
-      'comision_default': comisionDefault,
       if (id == null) 'password': password.isEmpty ? 'password' : password,
       'activo': activo ? 1 : 0,
     });
@@ -113,8 +111,6 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
         TextEditingController(text: vendedor?['telefono']?.toString() ?? '');
     final codigoCtrl = TextEditingController(
         text: vendedor?['codigo_afiliado']?.toString() ?? '');
-    final comisionCtrl = TextEditingController(
-        text: vendedor?['comision_default']?.toString() ?? '10');
     final passCtrl = TextEditingController();
     bool activo = (vendedor?['activo']?.toString() ?? '1') == '1';
 
@@ -166,33 +162,14 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: codigoCtrl,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: const InputDecoration(
-                            labelText: 'Código de afiliado',
-                            hintText: 'Ej. CARLOS-10',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: comisionCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Comisión base (%)',
-                            suffixText: '%',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: codigoCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Código de afiliado',
+                      hintText: 'Ej. CARLOS-10 (vacío para autogenerar)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                   if (!isEdit) ...[
                     const SizedBox(height: 12),
@@ -240,9 +217,6 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                   email: emailCtrl.text.trim(),
                   telefono: telCtrl.text.trim(),
                   codigoAfiliado: codigoCtrl.text.trim(),
-                  comisionDefault:
-                      double.tryParse(comisionCtrl.text.replaceAll(',', '.')) ??
-                          10.0,
                   password: passCtrl.text.trim(),
                   activo: activo,
                 );
@@ -287,7 +261,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Crea y administra vendedores con su código de afiliado único y comisiones.',
+                      'Crea y administra vendedores con su código de afiliado único. Las comisiones se definen en cada servicio.',
                       style: TextStyle(fontSize: 14, color: Color(0xFF6E6E73)),
                     ),
                   ],
@@ -439,7 +413,7 @@ class _AdminVendedoresViewState extends State<AdminVendedoresView> {
                                             ),
                                             const SizedBox(height: 6),
                                             Text(
-                                              'Comisión base: ${v['comision_default']}%  •  Ventas activas: $ventasActivas  •  Comisiones: \$$comisionesTotales',
+                                              'Ventas activas: $ventasActivas  •  Comisiones acumuladas: \$$comisionesTotales',
                                               style: const TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,
