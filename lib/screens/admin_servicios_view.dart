@@ -188,8 +188,17 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
     final incluyeCtrl = TextEditingController(text: incluyeList.join('\n'));
     final precioCtrl =
         TextEditingController(text: servicio?['precio']?.toString() ?? '');
+
+    final double comisionOriginal = double.tryParse(
+            servicio?['comision_porcentaje']
+                    ?.toString()
+                    .replaceAll(',', '.') ??
+                '') ??
+        10.0;
     final comisionCtrl = TextEditingController(
-        text: servicio?['comision_porcentaje']?.toString() ?? '10');
+      text: isEdit ? comisionOriginal.toString() : '10',
+    );
+
     final limiteCtrl = TextEditingController(
         text: servicio?['limite_por_cliente']?.toString() ?? '');
     int? tipoId =
@@ -375,9 +384,9 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                   precio:
                       double.tryParse(precioCtrl.text.replaceAll(',', '.')) ??
                           0.0,
-                  comisionPorcentaje:
-                      double.tryParse(comisionCtrl.text.replaceAll(',', '.')) ??
-                          10.0,
+                  comisionPorcentaje: double.tryParse(
+                          comisionCtrl.text.trim().replaceAll(',', '.')) ??
+                      comisionOriginal,
                   limitePorCliente: (lim != null && lim > 0) ? lim : null,
                   ciclo: ciclo,
                   activo: activo,
@@ -399,8 +408,17 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
         TextEditingController(text: promo?['descripcion']?.toString() ?? '');
     final precioCtrl = TextEditingController(
         text: promo?['precio_final']?.toString() ?? '59.99');
+
+    final double comisionOriginal = double.tryParse(
+            promo?['comision_porcentaje']
+                    ?.toString()
+                    .replaceAll(',', '.') ??
+                '') ??
+        10.0;
     final comisionCtrl = TextEditingController(
-        text: promo?['comision_porcentaje']?.toString() ?? '10');
+      text: isEdit ? comisionOriginal.toString() : '10',
+    );
+
     final limiteCtrl = TextEditingController(
         text: promo?['limite_por_cliente']?.toString() ?? '');
     String ciclo = promo?['ciclo']?.toString() ?? 'unico';
@@ -426,7 +444,8 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
           final precioFinalVal =
               double.tryParse(precioCtrl.text.replaceAll(',', '.')) ?? 0.0;
           final comPctVal =
-              double.tryParse(comisionCtrl.text.replaceAll(',', '.')) ?? 0.0;
+              double.tryParse(comisionCtrl.text.trim().replaceAll(',', '.')) ??
+                  comisionOriginal;
           final comMonto = precioFinalVal * comPctVal / 100;
 
           return AlertDialog(
@@ -618,8 +637,8 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                         double.tryParse(precioCtrl.text.replaceAll(',', '.')) ??
                             0.0,
                     comisionPorcentaje: double.tryParse(
-                            comisionCtrl.text.replaceAll(',', '.')) ??
-                        10.0,
+                            comisionCtrl.text.trim().replaceAll(',', '.')) ??
+                        comisionOriginal,
                     ciclo: ciclo,
                     limitePorCliente: (lim != null && lim > 0) ? lim : null,
                     serviciosIds: selectedIds.toList(),
