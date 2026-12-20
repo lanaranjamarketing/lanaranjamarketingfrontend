@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../theme/naranja_theme.dart';
 import '../services/api_service.dart';
-import 'proyectos/nuevo_proyecto_wizard.dart';
+import 'proyectos/crear_proyecto_modal.dart';
+import 'proyectos/proyecto_detalle_screen.dart';
 
 class ProyectosView extends StatefulWidget {
   final int clienteId;
@@ -68,7 +69,7 @@ class _ProyectosViewState extends State<ProyectosView> {
     final creado = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => NuevoProyectoWizard(
+      builder: (_) => CrearProyectoModal(
         clientes: _clientes,
         vendedores: _vendedores,
       ),
@@ -76,51 +77,13 @@ class _ProyectosViewState extends State<ProyectosView> {
     if (creado == true) _cargarTodo();
   }
 
-  void _verDetalleProyecto(Map<String, dynamic> p) {
-    final vendedor = (p['vendedor_nombre'] == null ||
-            p['vendedor_nombre'].toString().isEmpty)
-        ? 'Admin'
-        : p['vendedor_nombre'];
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: NaranjaTheme.surfaceWhite,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('${p['tipo_promocion']} • ${p['dominio']}',
-            style: const TextStyle(fontWeight: FontWeight.w800)),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Cliente: ${p['cliente_nombre'] ?? "-"}'),
-                Text('Vendedor asociado: $vendedor'),
-                Text('Rubro: ${p['rubro'] ?? "-"}'),
-                Text('Estatus: ${p['estado'] ?? "-"}'),
-                Text('Fecha de inicio: ${p['creado_en'] ?? "-"}'),
-                if (p['estado'] == 'publicado')
-                  Text('Fecha de culminación: ${p['actualizado_en'] ?? "-"}'),
-                const SizedBox(height: 12),
-                const Text('Prompt generado:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                SelectableText(p['prompt_generado'] ?? 'Sin prompt aún',
-                    style: const TextStyle(fontSize: 12)),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar'),
-          ),
-        ],
+  Future<void> _verDetalleProyecto(Map<String, dynamic> p) async {
+    final actualizado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProyectoDetalleScreen(proyecto: p),
       ),
     );
+    if (actualizado == true) _cargarTodo();
   }
 
   Widget _construirTabla(List<Map<String, dynamic>> lista) {
