@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:file_picker/file_picker.dart';
 import '../theme/naranja_theme.dart';
+import '../services/api_service.dart';
+import 'proyectos/nuevo_proyecto_wizard.dart';
 
 class ProyectosView extends StatefulWidget {
   final int clienteId;
@@ -17,365 +17,263 @@ class _ProyectosViewState extends State<ProyectosView> {
   static const String _apiUrl =
       'https://api.lanaranjamarketing.com/proyectos_api.php';
 
-  int _pasoActual = 0;
-  bool _cargando = false;
+  List<Map<String, dynamic>> _proyectos = [];
+  List<Map<String, dynamic>> _clientes = [];
+  List<Map<String, dynamic>> _vendedores = [];
+  bool _cargando = true;
+  String? _errorCarga;
 
-  // Datos del formulario
-  String _tipoPromocion = 'Landing page';
-  final _codigoVendedorCtrl = TextEditingController();
-  final _dominioCtrl = TextEditingController();
-  String _extensionSeleccionada = '.com';
-  final _rubroCtrl = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    _cargarTodo();
+  }
 
-  Uint8List? _logoBytes;
-  String? _logoNombre;
+  Future<void> _cargarTodo() async {
+    if (!mounted) return;
+    setState(() => _cargando = true);
+    _errorCarga = null;
+    try {
+      final resP = await http.get(Uri.parse(_apiUrl));
+      if (resP.statusCode != 200) {
+        throw Exception('Error HTTP ${resP.statusCode} al cargar proyectos');
+      }
+      final proyectos = List<Map<String, dynamic>>.from(jsonDecode(resP.body));
+      final clientes = await ApiService.getClientes();
+      final resV = await http.get(
+        Uri.parse('${ApiService.baseUrl}/api.php?recurso=vendedores'),
+      );
+      if (resV.statusCode != 200) {
+        throw Exception('Error HTTP ${resV.statusCode} al cargar vendedores');
+      }
+      final vendedores = List<Map<String, dynamic>>.from(jsonDecode(resV.body));
 
-  final Map<String, TextEditingController> _seccionesCtrl = {
-    'Home': TextEditingController(),
-    'Nosotros': TextEditingController(),
-    'Servicios': TextEditingController(),
-    'Historia': TextEditingController(),
-    'Contacto': TextEditingController(),
-    'Mision': TextEditingController(),
-    'Vision': TextEditingController(),
-    'Otro': TextEditingController(),
-  };
-
-  // Respuesta del servidor
-  int? _proyectoId;
-  String? _logoProcesadoUrl;
-  List<dynamic> _paletas = [];
-  String _promptGenerado = '';
-  int _disenoSeleccionado = 1;
-  bool _pagado = false;
-
-  final List<String> _extensiones = ['.com', '.org', '.online', '.app'];
-  final List<String> _promociones = [
-    'Landing page',
-    'Web Corporativa',
-    'Tienda en linea'
-  ];
-
-  Future<void> _seleccionarLogo() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    if (result != null && result.files.single.bytes != null) {
+      if (!mounted) return;
       setState(() {
-        _logoBytes = result.files.single.bytes;
-        _logoNombre = result.files.single.name;
+        _proyectos = proyectos;
+        _clientes = clientes;
+        _vendedores = vendedores;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorCarga = 'No se pudieron cargar los datos: $e';
+        _cargando = false;
       });
     }
   }
 
-  Future<void> _guardarYProcesar() async {
-    final baseDominio = _dominioCtrl.text
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9-]'), '');
-    if (baseDominio.isEmpty || _rubroCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Completa el dominio y el rubro del negocio.')),
-      );
-      return;
-    }
-
-    setState(() => _cargando = true);
-    try {
-      final req =
-          http.MultipartRequest('POST', Uri.parse('$_apiUrl?action=crear'));
-      req.fields['cliente_id'] = widget.clienteId.toString();
-      req.fields['codigo_vendedor'] = _codigoVendedorCtrl.text.trim();
-      req.fields['tipo_promocion'] = _tipoPromocion;
-      req.fields['dominio'] = '$baseDominio$_extensionSeleccionada';
-      req.fields['rubro'] = _rubroCtrl.text.trim();
-
-      final Map<String, String> secMap = {};
-      _seccionesCtrl.forEach((k, c) => secMap[k] = c.text.trim());
-      req.fields['secciones_json'] = jsonEncode(secMap);
-
-      if (_logoBytes != null) {
-        req.files.add(http.MultipartFile.fromBytes('logo', _logoBytes!,
-            filename: _logoNombre ?? 'logo.png'));
-      }
-
-      final res = await req.send();
-      final body = await res.stream.bytesToString();
-      final data = jsonDecode(body);
-
-      if (res.statusCode == 200 && data['ok'] == true) {
-        setState(() {
-          _proyectoId = int.tryParse(data['id'].toString());
-          _logoProcesadoUrl = data['logo_procesado_url'];
-          _paletas = data['paletas'] ?? [];
-          _promptGenerado = data['prompt_generado'] ?? '';
-          _pasoActual = 3;
-        });
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(data['error'] ?? 'Error al guardar el proyecto')),
-        );
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Error de conexión: $e')));
-    } finally {
-      setState(() => _cargando = false);
-    }
+  Future<void> _abrirNuevoProyecto() async {
+    final creado = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => NuevoProyectoWizard(
+        clientes: _clientes,
+        vendedores: _vendedores,
+      ),
+    );
+    if (creado == true) _cargarTodo();
   }
 
-  Future<void> _actualizarEstado(String estado,
-      {int? diseno, bool? pagado}) async {
-    if (_proyectoId == null) return;
-    await http.put(
-      Uri.parse('$_apiUrl?action=estado'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'id': _proyectoId,
-        'estado': estado,
-        if (diseno != null) 'diseno_seleccionado': diseno,
-        if (pagado != null) 'pagado': pagado ? 1 : 0,
-      }),
+  void _verDetalleProyecto(Map<String, dynamic> p) {
+    final vendedor = (p['vendedor_nombre'] == null ||
+            p['vendedor_nombre'].toString().isEmpty)
+        ? 'Admin'
+        : p['vendedor_nombre'];
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: NaranjaTheme.surfaceWhite,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('${p['tipo_promocion']} • ${p['dominio']}',
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Cliente: ${p['cliente_nombre'] ?? "-"}'),
+                Text('Vendedor asociado: $vendedor'),
+                Text('Rubro: ${p['rubro'] ?? "-"}'),
+                Text('Estatus: ${p['estado'] ?? "-"}'),
+                Text('Fecha de inicio: ${p['creado_en'] ?? "-"}'),
+                if (p['estado'] == 'publicado')
+                  Text('Fecha de culminación: ${p['actualizado_en'] ?? "-"}'),
+                const SizedBox(height: 12),
+                const Text('Prompt generado:',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                SelectableText(p['prompt_generado'] ?? 'Sin prompt aún',
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
     );
   }
 
-  Color _hexToColor(String hex) {
-    final clean = hex.replaceAll('#', '');
-    return Color(int.parse('FF$clean', radix: 16));
+  Widget _construirTabla(List<Map<String, dynamic>> lista) {
+    if (lista.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text('No hay proyectos en esta sección.',
+              style: TextStyle(color: NaranjaTheme.mutedSlate)),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columns: const [
+          DataColumn(label: Text('Fecha Inicio')),
+          DataColumn(label: Text('Tipo de Proyecto')),
+          DataColumn(label: Text('Dominio')),
+          DataColumn(label: Text('Vendedor')),
+          DataColumn(label: Text('Estatus')),
+          DataColumn(label: Text('Fecha Culminación')),
+          DataColumn(label: Text('Acciones')),
+        ],
+        rows: lista.map((p) {
+          final vendedor = (p['vendedor_nombre'] == null ||
+                  p['vendedor_nombre'].toString().isEmpty)
+              ? 'Admin'
+              : p['vendedor_nombre'].toString();
+          final completado = p['estado'] == 'publicado';
+          final fechaInicio =
+              (p['creado_en'] ?? '').toString().split(' ').first;
+          final fechaFin = completado
+              ? (p['actualizado_en'] ?? '').toString().split(' ').first
+              : '—';
+
+          return DataRow(
+            cells: [
+              DataCell(Text(fechaInicio)),
+              DataCell(Text(p['tipo_promocion'] ?? '')),
+              DataCell(Text(p['dominio'] ?? '')),
+              DataCell(Text(vendedor)),
+              DataCell(Chip(
+                label: Text((p['estado'] ?? '').toString().toUpperCase(),
+                    style: const TextStyle(fontSize: 11)),
+                backgroundColor: completado
+                    ? const Color(0xFFE8F8EE)
+                    : const Color(0xFFFFF4E5),
+              )),
+              DataCell(Text(fechaFin)),
+              DataCell(
+                TextButton.icon(
+                  onPressed: () => _verDetalleProyecto(p),
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Ver'),
+                ),
+              ),
+            ],
+          );
+        }).toList(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: NaranjaTheme.backgroundLight,
-      appBar:
-          AppBar(title: const Text('Módulo de Proyectos • Seguimiento Web')),
-      body: Stepper(
-        currentStep: _pasoActual,
-        onStepTapped: (i) => setState(() => _pasoActual = i),
-        onStepContinue: () {
-          if (_pasoActual == 2) {
-            _guardarYProcesar();
-          } else if (_pasoActual < 4) {
-            setState(() => _pasoActual++);
-          }
-        },
-        onStepCancel: () {
-          if (_pasoActual > 0) setState(() => _pasoActual--);
-        },
-        steps: [
-          // PASO 1: Promoción & Vendedor
-          Step(
-            title: const Text('1. Promoción y Vendedor'),
-            isActive: _pasoActual >= 0,
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 10,
-                  children: _promociones.map((p) {
-                    final sel = _tipoPromocion == p;
-                    return ChoiceChip(
-                      label: Text(p),
-                      selected: sel,
-                      selectedColor: NaranjaTheme.primaryOrange,
-                      labelStyle: TextStyle(
-                          color:
-                              sel ? Colors.white : NaranjaTheme.darkCharcoal),
-                      onSelected: (_) => setState(() => _tipoPromocion = p),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _codigoVendedorCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Código del Vendedor (para asignar comisión)',
-                    prefixIcon: Icon(Icons.badge_outlined),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final activos =
+        _proyectos.where((p) => p['estado'] != 'publicado').toList();
+    final completados =
+        _proyectos.where((p) => p['estado'] == 'publicado').toList();
 
-          // PASO 2: Dominio, Rubro y Logo
-          Step(
-            title: const Text('2. Dominio, Rubro y Logo (1080x1080 sin fondo)'),
-            isActive: _pasoActual >= 1,
-            content: Column(
+    return DefaultTabController(
+      length: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _dominioCtrl,
-                        decoration: const InputDecoration(
-                            labelText: 'Nombre del dominio (sin www)'),
+                    Text(
+                      'Proyectos',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: NaranjaTheme.darkCharcoal,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    DropdownButton<String>(
-                      value: _extensionSeleccionada,
-                      items: _extensiones
-                          .map((e) => DropdownMenuItem(
-                              value: e,
-                              child: Text(e,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold))))
-                          .toList(),
-                      onChanged: (v) =>
-                          setState(() => _extensionSeleccionada = v ?? '.com'),
+                    SizedBox(height: 4),
+                    Text(
+                      'Seguimiento de proyectos activos y completados',
+                      style: TextStyle(
+                          color: NaranjaTheme.mutedSlate, fontSize: 14),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _rubroCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Rubro o actividad económica'),
-                ),
-                const SizedBox(height: 16),
                 ElevatedButton.icon(
-                  onPressed: _seleccionarLogo,
-                  icon: const Icon(Icons.upload_file),
-                  label: Text(_logoNombre == null
-                      ? 'Subir Logotipo'
-                      : 'Logo listo: $_logoNombre'),
+                  onPressed: _abrirNuevoProyecto,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Nuevo Proyecto'),
                 ),
               ],
             ),
-          ),
-
-          // PASO 3: Secciones de la Web
-          Step(
-            title: const Text('3. Información de las Secciones'),
-            isActive: _pasoActual >= 2,
-            content: Column(
-              children: _seccionesCtrl.entries.map((entry) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: entry.value,
-                    maxLines: 2,
-                    decoration: InputDecoration(labelText: entry.key),
-                  ),
-                );
-              }).toList(),
+            const SizedBox(height: 16),
+            const TabBar(
+              labelColor: NaranjaTheme.primaryOrange,
+              unselectedLabelColor: NaranjaTheme.mutedSlate,
+              indicatorColor: NaranjaTheme.primaryOrange,
+              tabs: [
+                Tab(text: 'Proyectos Activos'),
+                Tab(text: 'Proyectos Completados'),
+              ],
             ),
-          ),
-
-          // PASO 4: Paletas extraídas, Prompt & 3 Diseños PDF
-          Step(
-            title: const Text('4. Paletas, Prompt y Selección de Diseño'),
-            isActive: _pasoActual >= 3,
-            content: _cargando
-                ? const Center(child: CircularProgressIndicator())
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_logoProcesadoUrl != null)
-                        Text(
-                            'Logo 1080x1080 procesado en servidor: $_logoProcesadoUrl',
-                            style: const TextStyle(fontSize: 12)),
-                      const SizedBox(height: 12),
-                      const Text('3 Paletas extraídas del logo (por código):',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      ..._paletas.map((pal) => Card(
-                            child: ListTile(
-                              title: Text(pal['nombre'] ?? ''),
-                              subtitle: Row(
-                                children: [
-                                  pal['primario'],
-                                  pal['secundario'],
-                                  pal['acento']
-                                ].map((hex) {
-                                  return Container(
-                                    width: 24,
-                                    height: 24,
-                                    margin:
-                                        const EdgeInsets.only(right: 6, top: 4),
-                                    decoration: BoxDecoration(
-                                      color: _hexToColor(hex),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  );
-                                }).toList(),
+            const SizedBox(height: 16),
+            Expanded(
+              child: _cargando
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorCarga != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _errorCarga!,
+                                textAlign: TextAlign.center,
                               ),
-                            ),
-                          )),
-                      const SizedBox(height: 12),
-                      const Text('Prompt generado para las 3 versiones HTML:',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12)),
-                        child: SelectableText(_promptGenerado,
-                            style: const TextStyle(fontSize: 12)),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text('Selecciona el diseño a desarrollar:',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      Wrap(
-                        spacing: 10,
-                        children: [1, 2, 3].map((v) {
-                          return ChoiceChip(
-                            label: Text('Versión $v (PDF)'),
-                            selected: _disenoSeleccionado == v,
-                            onSelected: (_) {
-                              setState(() => _disenoSeleccionado = v);
-                              _actualizarEstado('diseno_seleccionado',
-                                  diseno: v);
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-          ),
-
-          // PASO 5: Pago y Publicación
-          Step(
-            title: const Text('5. Pago y Disponibilidad de la Web'),
-            isActive: _pasoActual >= 4,
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    'Proyecto #${_proyectoId ?? "-"} • Diseño Versión $_disenoSeleccionado seleccionado.'),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: _pagado
-                      ? null
-                      : () async {
-                          await _actualizarEstado('pagado', pagado: true);
-                          setState(() => _pagado = true);
-                        },
-                  icon: const Icon(Icons.payment),
-                  label: Text(_pagado
-                      ? 'Pago confirmado ✓'
-                      : 'Confirmar Pago y Continuar'),
-                ),
-                const SizedBox(height: 12),
-                if (_pagado)
-                  ElevatedButton.icon(
-                    style:
-                        ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                    onPressed: () => _actualizarEstado('publicado'),
-                    icon: const Icon(Icons.public),
-                    label: const Text('Colocar Web Disponible'),
-                  ),
-              ],
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _cargarTodo,
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: TabBarView(
+                            children: [
+                              _construirTabla(activos),
+                              _construirTabla(completados),
+                            ],
+                          ),
+                        ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
