@@ -21,6 +21,7 @@ class _ProyectosViewState extends State<ProyectosView> {
   List<Map<String, dynamic>> _proyectos = [];
   List<Map<String, dynamic>> _clientes = [];
   List<Map<String, dynamic>> _vendedores = [];
+  Map<String, dynamic>? _proyectoAbierto;
   bool _cargando = true;
   String? _errorCarga;
 
@@ -77,13 +78,8 @@ class _ProyectosViewState extends State<ProyectosView> {
     if (creado == true) _cargarTodo();
   }
 
-  Future<void> _verDetalleProyecto(Map<String, dynamic> p) async {
-    final actualizado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => ProyectoDetalleScreen(proyecto: p),
-      ),
-    );
-    if (actualizado == true) _cargarTodo();
+  void _verDetalleProyecto(Map<String, dynamic> p) {
+    setState(() => _proyectoAbierto = p);
   }
 
   Widget _construirTabla(List<Map<String, dynamic>> lista) {
@@ -151,6 +147,16 @@ class _ProyectosViewState extends State<ProyectosView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_proyectoAbierto != null) {
+      return ProyectoDetalleScreen(
+        proyecto: _proyectoAbierto!,
+        onVolver: () {
+          setState(() => _proyectoAbierto = null);
+          _cargarTodo();
+        },
+      );
+    }
+
     final activos =
         _proyectos.where((p) => p['estado'] != 'publicado').toList();
     final completados =

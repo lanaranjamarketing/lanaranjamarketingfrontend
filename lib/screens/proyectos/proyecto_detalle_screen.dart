@@ -1,13 +1,19 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../theme/naranja_theme.dart';
 
 class ProyectoDetalleScreen extends StatefulWidget {
   final Map<String, dynamic> proyecto;
-  const ProyectoDetalleScreen({super.key, required this.proyecto});
+  final VoidCallback onVolver;
+
+  const ProyectoDetalleScreen({
+    super.key,
+    required this.proyecto,
+    required this.onVolver,
+  });
 
   @override
   State<ProyectoDetalleScreen> createState() => _ProyectoDetalleScreenState();
@@ -18,16 +24,13 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       'https://api.lanaranjamarketing.com/proyectos_api.php';
 
   late Map<String, dynamic> _p;
-  int _pasoActual = 0;
+  int _pasoActual = 0; // 0..3 -> Pasos 1,2,3,4
   bool _guardando = false;
 
-  // Paso 1: Dominio, Rubro y Logo
+  // Paso 1: Dominio y Rubro
   final _dominioCtrl = TextEditingController();
   String _extension = '.com';
   String _rubro = 'Comercio / Tienda';
-  Uint8List? _logoBytes;
-  String? _logoNombre;
-
   static const _extensiones = ['.com', '.org', '.online', '.app'];
   static const _rubros = [
     'Comercio / Tienda',
@@ -41,18 +44,17 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     'Otro',
   ];
 
-  // Paso 2: Secciones
-  final Map<String, TextEditingController> _seccionesCtrl = {
-    'Home': TextEditingController(),
-    'Nosotros': TextEditingController(),
-    'Servicios': TextEditingController(),
-    'Historia': TextEditingController(),
-    'Contacto': TextEditingController(),
-    'Mision': TextEditingController(),
-    'Vision': TextEditingController(),
-    'Otro': TextEditingController(),
-  };
+  // Paso 2: Descripción del negocio y deseo visual (máx 2 campos)
+  final _descNegocioCtrl = TextEditingController();
+  final _deseoVisualCtrl = TextEditingController();
 
+  // Paso 3: Logo vectorizado y paleta editable (hex)
+  String? _logoSvgUrl;
+  String? _logoProcUrl;
+  List<String> _paletaHex = ['#F97316', '#1D1D1F', '#F59E0B', '#F5F5F7'];
+  late List<TextEditingController> _hexCtrls;
+
+  // Paso 4: Diseño, Pago y Publicación
   int _disenoSeleccionado = 1;
   bool _pagado = false;
 
@@ -61,7 +63,6 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     super.initState();
     _p = Map<String, dynamic>.from(widget.proyecto);
 
-    // Cargar dominio existente
     final dom = (_p['dominio'] ?? '').toString();
     if (dom.isNotEmpty && dom != 'pendiente.com') {
       for (final ext in _extensiones) {
@@ -73,109 +74,409 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       }
     }
 
-    // Cargar rubro
     final r = (_p['rubro'] ?? '').toString();
     if (_rubros.contains(r)) _rubro = r;
 
-    // Cargar secciones guardadas
-    if (_p['secciones_json'] != null &&
-        _p['secciones_json'].toString().isNotEmpty) {
+    _descNegocioCtrl.text = (_p['descripcion_negocio'] ?? '').toString();
+    _deseoVisualCtrl.text = (_p['deseo_visual'] ?? '').toString();
+
+    _logoSvgUrl = _p['logo_svg_url']?.toString();
+    _logoProcUrl = _p['logo_procesado_url']?.toString();
+
+    // Cargar paleta guardada si existe
+    if (_p['paletas_colores_json'] != null &&
+        _p['paletas_colores_json'].toString().isNotEmpty) {
       try {
-        final decoded = jsonDecode(_p['secciones_json'].toString());
-        if (decoded is Map) {
-          decoded.forEach((k, v) {
-            if (_seccionesCtrl.containsKey(k)) {
-              _seccionesCtrl[k]!.text = v.toString();
-            }
-          });
+        final decoded = jsonDecode(_p['paletas_colores_json'].toString());
+        if (decoded is List && decoded.isNotEmpty) {
+          if (decoded.first is String) {
+            _paletaHex = List<String>.from(decoded);
+          } else if (decoded.first is Map) {
+            final m = decoded.first as Map;
+            _paletaHex = [
+              (m['primario'] ?? '#F97316').toString(),
+              (m['secundario'] ?? '#1D1D1F').toString(),
+              (m['acento'] ?? '#F59E0B').toString(),
+              (m['fondo'] ?? '#F5F5F7').toString(),
+            ];
+          }
         }
       } catch (_) {}
     }
 
+    _hexCtrls = _paletaHex.map((h) => TextEditingController(text: h)).toList();
     _disenoSeleccionado =
         int.tryParse((_p['diseno_seleccionado'] ?? '1').toString()) ?? 1;
     _pagado = (_p['pagado'] ?? '0').toString() == '1';
-
-    // Ubicar automáticamente el paso según el estatus guardado
-    final est = (_p['estado'] ?? 'recoleccion').toString();
-    if (est == 'publicado') {
-      _pasoActual = 3;
-    } else if (est == 'pagado' || est == 'pendiente_pago') {
-      _pasoActual = 3;
-    } else if (est == 'diseno_seleccionado' || est == 'disenos_generados') {
-      _pasoActual = 2;
-    } else {
-      _pasoActual = 0;
-    }
   }
 
   @override
   void dispose() {
     _dominioCtrl.dispose();
-    for (final c in _seccionesCtrl.values) {
+    _descNegocioCtrl.dispose();
+    _deseoVisualCtrl.dispose();
+    for (final c in _hexCtrls) {
       c.dispose();
     }
     super.dispose();
   }
 
-  double get _progreso {
-    switch ((_p['estado'] ?? 'recoleccion').toString()) {
-      case 'publicado':
-        return 1.0;
-      case 'pagado':
-        return 0.85;
-      case 'diseno_seleccionado':
-        return 0.65;
-      case 'disenos_generados':
-        return 0.50;
-      default:
-        return 0.25;
+  Color _parseHex(String hex) {
+    final clean = hex.replaceAll('#', '').trim();
+    if (clean.length == 6) {
+      final val = int.tryParse('FF$clean', radix: 16);
+      if (val != null) return Color(val);
     }
+    return const Color(0xFFF97316);
   }
 
-  Future<void> _seleccionarLogo() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    if (result != null && result.files.single.bytes != null) {
-      setState(() {
-        _logoBytes = result.files.single.bytes;
-        _logoNombre = result.files.single.name;
-      });
-    }
-  }
-
-  Future<void> _guardarAvance({String? nuevoEstado, bool? pagado}) async {
+  Future<void> _guardarDatos(Map<String, dynamic> payload) async {
     setState(() => _guardando = true);
     try {
+      payload['id'] = int.parse(_p['id'].toString());
       final res = await http.put(
-        Uri.parse('$_apiUrl?action=estado'),
+        Uri.parse('$_apiUrl?action=guardar_paso'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'id': int.parse(_p['id'].toString()),
-          if (nuevoEstado != null) 'estado': nuevoEstado,
-          'diseno_seleccionado': _disenoSeleccionado,
-          if (pagado != null) 'pagado': pagado ? 1 : 0,
-        }),
+        body: jsonEncode(payload),
       );
       if (res.statusCode == 200) {
         setState(() {
-          if (nuevoEstado != null) _p['estado'] = nuevoEstado;
-          if (pagado != null) _pagado = pagado;
+          payload.forEach((k, v) {
+            if (k != 'id') _p[k] = v;
+          });
         });
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Avance guardado correctamente.')),
+          const SnackBar(content: Text('Guardado correctamente.')),
         );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al guardar: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error al guardar: $e')));
     } finally {
       if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _subirYVectorizarLogo() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (result == null || result.files.single.bytes == null) return;
+
+    setState(() => _guardando = true);
+    try {
+      final req = http.MultipartRequest(
+        'POST',
+        Uri.parse('$_apiUrl?action=procesar_logo'),
+      );
+      req.fields['id'] = _p['id'].toString();
+      req.files.add(http.MultipartFile.fromBytes(
+        'logo',
+        result.files.single.bytes!,
+        filename: result.files.single.name,
+      ));
+
+      final res = await req.send();
+      final body = await res.stream.bytesToString();
+      final data = jsonDecode(body);
+
+      if (res.statusCode == 200 && data['ok'] == true) {
+        setState(() {
+          _logoSvgUrl = data['logo_svg_url'];
+          _logoProcUrl = data['logo_procesado_url'];
+          final paletas = data['paletas'];
+          if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
+            final m = paletas.first as Map;
+            final nuevos = [
+              (m['primario'] ?? '#F97316').toString(),
+              (m['secundario'] ?? '#1D1D1F').toString(),
+              (m['acento'] ?? '#F59E0B').toString(),
+              (m['fondo'] ?? '#F5F5F7').toString(),
+            ];
+            for (int i = 0; i < 4; i++) {
+              _paletaHex[i] = nuevos[i];
+              _hexCtrls[i].text = nuevos[i];
+            }
+          }
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error al procesar logo: $e')));
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Widget _barraPasosSuperior() {
+    final titulos = [
+      'Dominio y Rubro',
+      'Negocio y Visual',
+      'Logo y Paleta',
+      'Aprobación'
+    ];
+    return Row(
+      children: List.generate(4, (i) {
+        final activo = _pasoActual == i;
+        final completado = i < _pasoActual;
+        return Expanded(
+          child: InkWell(
+            onTap: () => setState(() => _pasoActual = i),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              margin: EdgeInsets.only(right: i < 3 ? 10 : 0),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+              decoration: BoxDecoration(
+                color: activo
+                    ? NaranjaTheme.primaryOrange
+                    : (completado ? const Color(0xFFFFF4E5) : Colors.white),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: activo || completado
+                      ? NaranjaTheme.primaryOrange
+                      : const Color(0xFFE5E7EB),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: activo
+                        ? Colors.white
+                        : (completado
+                            ? NaranjaTheme.primaryOrange
+                            : const Color(0xFFE5E7EB)),
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: activo
+                            ? NaranjaTheme.primaryOrange
+                            : (completado ? Colors.white : Colors.black54),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      titulos[i],
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            activo ? Colors.white : NaranjaTheme.darkCharcoal,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _contenidoPaso() {
+    switch (_pasoActual) {
+      // PASO 1
+      case 0:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('1. Dominio y Rubro',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _dominioCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre del dominio',
+                      prefixIcon: Icon(Icons.language),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 130,
+                  child: DropdownButtonFormField<String>(
+                    value: _extension,
+                    items: _extensiones
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _extension = v);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _rubro,
+              decoration: const InputDecoration(
+                labelText: 'Rubro / Actividad Económica',
+                prefixIcon: Icon(Icons.storefront_outlined),
+              ),
+              items: _rubros
+                  .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _rubro = v);
+              },
+            ),
+          ],
+        );
+
+      // PASO 2: 2 campos (Descripción del negocio y deseo visual)
+      case 1:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('2. Descripción del Negocio y Estilo Visual',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _descNegocioCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Descripción del negocio',
+                hintText:
+                    '¿Qué ofrece tu negocio, a quién va dirigido y cuál es tu propuesta de valor?',
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _deseoVisualCtrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: '¿Qué deseas visualmente en la web?',
+                hintText:
+                    'Ej. estilo minimalista moderno, tarjetas limpias, secciones que no pueden faltar, referencias...',
+              ),
+            ),
+          ],
+        );
+
+      // PASO 3: Logo vectorizado SVG descargable + Paleta editable hex
+      case 2:
+        final etiquetas = ['Primario', 'Secundario', 'Acento', 'Fondo'];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('3. Logo Vectorizado y Paleta de Colores',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _guardando ? null : _subirYVectorizarLogo,
+                  icon: const Icon(Icons.auto_fix_high),
+                  label: Text(_logoSvgUrl == null
+                      ? 'Subir y Vectorizar Logo (Sin Fondo)'
+                      : 'Reemplazar y Volver a Vectorizar'),
+                ),
+                if (_logoSvgUrl != null && _logoSvgUrl!.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(_logoSvgUrl!)),
+                    icon: const Icon(Icons.download),
+                    label: const Text('Descargar Logo Vectorizado (.SVG)'),
+                  ),
+                if (_logoProcUrl != null && _logoProcUrl!.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(_logoProcUrl!)),
+                    icon: const Icon(Icons.image_outlined),
+                    label: const Text('Descargar PNG 1080x1080'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Paleta de colores extraída (puedes editar los códigos hexadecimales):',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: List.generate(4, (i) {
+                return SizedBox(
+                  width: 190,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: _parseHex(_hexCtrls[i].text),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.black12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _hexCtrls[i],
+                          decoration: InputDecoration(
+                            labelText: etiquetas[i],
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            setState(() => _paletaHex[i] = v.trim());
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ),
+          ],
+        );
+
+      // PASO 4: Selección de diseño, pago y publicación
+      default:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('4. Aprobación, Pago y Publicación',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            const Text('Selecciona el diseño aprobado:',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              children: [1, 2, 3]
+                  .map((v) => ChoiceChip(
+                        label: Text('Versión $v (PDF)'),
+                        selected: _disenoSeleccionado == v,
+                        onSelected: (_) =>
+                            setState(() => _disenoSeleccionado = v),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: _pagado
+                  ? null
+                  : () => _guardarDatos({'estado': 'pagado', 'pagado': 1}),
+              icon: const Icon(Icons.payment),
+              label: Text(_pagado ? 'Pago confirmado ✓' : 'Confirmar Pago'),
+            ),
+          ],
+        );
     }
   }
 
@@ -185,305 +486,134 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
             _p['vendedor_nombre'].toString().isEmpty)
         ? 'Admin'
         : _p['vendedor_nombre'].toString();
-    final porcentaje = (_progreso * 100).round();
 
-    return Scaffold(
-      backgroundColor: NaranjaTheme.backgroundLight,
-      appBar: AppBar(
-        backgroundColor: NaranjaTheme.surfaceWhite,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: NaranjaTheme.darkCharcoal),
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        title: Text(
-          '${_p['tipo_promocion']} • ${_p['dominio']}',
-          style: const TextStyle(
-            color: NaranjaTheme.darkCharcoal,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 20),
-            child: Center(
-              child: Chip(
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Encabezado dentro del área derecha (NO oculta el menú izquierdo)
+          Row(
+            children: [
+              IconButton(
+                onPressed: widget.onVolver,
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Volver al listado',
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_p['tipo_promocion']} • ${_p['dominio']}',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: NaranjaTheme.darkCharcoal,
+                      ),
+                    ),
+                    Text(
+                      'Cliente: ${_p['cliente_nombre'] ?? "-"}  •  Vendedor: $vendedor',
+                      style: const TextStyle(
+                          fontSize: 13, color: NaranjaTheme.mutedSlate),
+                    ),
+                  ],
+                ),
+              ),
+              Chip(
                 label: Text(
                   (_p['estado'] ?? 'recoleccion').toString().toUpperCase(),
                   style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
+                      fontSize: 11, fontWeight: FontWeight.w700),
                 ),
                 backgroundColor: _p['estado'] == 'publicado'
                     ? const Color(0xFFE8F8EE)
                     : const Color(0xFFFFF4E5),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 960),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Resumen superior y barra de progreso
-                Card(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 18),
+
+          // Indicador de pasos (1, 2, 3, 4) en la parte superior
+          _barraPasosSuperior(),
+          const SizedBox(height: 18),
+
+          // Contenido del paso actual
+          Expanded(
+            child: Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(child: _contenidoPaso()),
+                    ),
+                    const Divider(height: 28),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Cliente: ${_p['cliente_nombre'] ?? "-"}  •  Vendedor: $vendedor',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: NaranjaTheme.darkCharcoal,
-                              ),
-                            ),
-                            Text(
-                              'Avance: $porcentaje%',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: NaranjaTheme.primaryOrange,
-                              ),
-                            ),
-                          ],
+                        TextButton(
+                          onPressed: _pasoActual > 0
+                              ? () => setState(() => _pasoActual--)
+                              : widget.onVolver,
+                          child: Text(_pasoActual > 0
+                              ? '← Paso anterior'
+                              : '← Volver a Proyectos'),
                         ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: _progreso,
-                            minHeight: 8,
-                            backgroundColor: const Color(0xFFE5E7EB),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                                NaranjaTheme.primaryOrange),
-                          ),
+                        ElevatedButton.icon(
+                          onPressed: _guardando
+                              ? null
+                              : () async {
+                                  if (_pasoActual == 0) {
+                                    await _guardarDatos({
+                                      'dominio':
+                                          '${_dominioCtrl.text.trim().toLowerCase()}$_extension',
+                                      'rubro': _rubro,
+                                      'estado': 'recoleccion',
+                                    });
+                                    setState(() => _pasoActual = 1);
+                                  } else if (_pasoActual == 1) {
+                                    await _guardarDatos({
+                                      'descripcion_negocio':
+                                          _descNegocioCtrl.text.trim(),
+                                      'deseo_visual':
+                                          _deseoVisualCtrl.text.trim(),
+                                    });
+                                    setState(() => _pasoActual = 2);
+                                  } else if (_pasoActual == 2) {
+                                    final listaHex = _hexCtrls
+                                        .map((c) => c.text.trim())
+                                        .toList();
+                                    await _guardarDatos({
+                                      'paletas_colores_json':
+                                          jsonEncode(listaHex),
+                                    });
+                                    setState(() => _pasoActual = 3);
+                                  } else {
+                                    await _guardarDatos({
+                                      'diseno_seleccionado':
+                                          _disenoSeleccionado,
+                                      'estado': 'publicado',
+                                    });
+                                  }
+                                },
+                          icon: const Icon(Icons.save_outlined, size: 18),
+                          label: Text(_pasoActual == 3
+                              ? 'Guardar y Publicar Web'
+                              : 'Guardar y Continuar →'),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-
-                // Formulario Multistep en pantalla completa
-                Card(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  child: Stepper(
-                    physics: const NeverScrollableScrollPhysics(),
-                    currentStep: _pasoActual,
-                    onStepTapped: (i) => setState(() => _pasoActual = i),
-                    controlsBuilder: (context, details) {
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: Row(
-                          children: [
-                            ElevatedButton(
-                              onPressed: _guardando
-                                  ? null
-                                  : () async {
-                                      if (_pasoActual == 0) {
-                                        await _guardarAvance(
-                                            nuevoEstado: 'recoleccion');
-                                        setState(() => _pasoActual = 1);
-                                      } else if (_pasoActual == 1) {
-                                        await _guardarAvance(
-                                            nuevoEstado: 'disenos_generados');
-                                        setState(() => _pasoActual = 2);
-                                      } else if (_pasoActual == 2) {
-                                        await _guardarAvance(
-                                            nuevoEstado: 'diseno_seleccionado');
-                                        setState(() => _pasoActual = 3);
-                                      } else {
-                                        await _guardarAvance(
-                                            nuevoEstado: 'publicado');
-                                      }
-                                    },
-                              child: Text(_pasoActual == 3
-                                  ? 'Aprobar y Publicar Web'
-                                  : 'Guardar, Aprobar y Avanzar'),
-                            ),
-                            const SizedBox(width: 12),
-                            if (_pasoActual > 0)
-                              TextButton(
-                                onPressed: () =>
-                                    setState(() => _pasoActual -= 1),
-                                child: const Text('Paso anterior'),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                    steps: [
-                      // PASO 1: Dominio, Rubro y Logo
-                      Step(
-                        title: const Text(
-                            '1. Dominio, Rubro y Logo (1080x1080 sin fondo)'),
-                        isActive: _pasoActual >= 0,
-                        content: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    controller: _dominioCtrl,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Nombre del dominio',
-                                      prefixIcon: Icon(Icons.language),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 130,
-                                  child: DropdownButtonFormField<String>(
-                                    value: _extension,
-                                    items: _extensiones
-                                        .map((e) => DropdownMenuItem(
-                                            value: e, child: Text(e)))
-                                        .toList(),
-                                    onChanged: (v) {
-                                      if (v != null) {
-                                        setState(() => _extension = v);
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            DropdownButtonFormField<String>(
-                              value: _rubro,
-                              decoration: const InputDecoration(
-                                labelText: 'Rubro / Actividad Económica',
-                                prefixIcon: Icon(Icons.storefront_outlined),
-                              ),
-                              items: _rubros
-                                  .map((r) => DropdownMenuItem(
-                                      value: r, child: Text(r)))
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) setState(() => _rubro = v);
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            OutlinedButton.icon(
-                              onPressed: _seleccionarLogo,
-                              icon: const Icon(Icons.upload_file),
-                              label: Text(_logoNombre == null
-                                  ? 'Subir / Actualizar Logotipo'
-                                  : 'Logo seleccionado: $_logoNombre'),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // PASO 2: Secciones
-                      Step(
-                        title: const Text('2. Información de las Secciones'),
-                        isActive: _pasoActual >= 1,
-                        content: Column(
-                          children: _seccionesCtrl.entries
-                              .map((e) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: TextFormField(
-                                      controller: e.value,
-                                      maxLines: 2,
-                                      decoration: InputDecoration(
-                                        labelText: e.key,
-                                      ),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-
-                      // PASO 3: Paletas, Prompt y Diseño
-                      Step(
-                        title: const Text(
-                            '3. Paletas, Prompt y Selección de Diseño'),
-                        isActive: _pasoActual >= 2,
-                        content: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Prompt generado:',
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 6),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF5F5F7),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: SelectableText(
-                                _p['prompt_generado'] ??
-                                    'Se generará al guardar los pasos anteriores.',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            const Text('Selecciona el diseño aprobado:',
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                            Wrap(
-                              spacing: 8,
-                              children: [1, 2, 3]
-                                  .map((v) => ChoiceChip(
-                                        label: Text('Versión $v (PDF)'),
-                                        selected: _disenoSeleccionado == v,
-                                        onSelected: (_) => setState(
-                                            () => _disenoSeleccionado = v),
-                                      ))
-                                  .toList(),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // PASO 4: Pago y Publicación
-                      Step(
-                        title: const Text('4. Pago y Disponibilidad de la Web'),
-                        isActive: _pasoActual >= 3,
-                        content: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                'Diseño seleccionado: Versión $_disenoSeleccionado'),
-                            const SizedBox(height: 12),
-                            ElevatedButton.icon(
-                              onPressed: _pagado
-                                  ? null
-                                  : () => _guardarAvance(
-                                        nuevoEstado: 'pagado',
-                                        pagado: true,
-                                      ),
-                              icon: const Icon(Icons.payment),
-                              label: Text(_pagado
-                                  ? 'Pago confirmado ✓'
-                                  : 'Confirmar Pago'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
