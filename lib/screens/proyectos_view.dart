@@ -148,8 +148,11 @@ class _ProyectosViewState extends State<ProyectosView> {
   @override
   Widget build(BuildContext context) {
     if (_proyectoAbierto != null) {
+      final proyectoId =
+          int.tryParse(_proyectoAbierto!['id']?.toString() ?? '') ?? 0;
       return ProyectoDetalleScreen(
-        proyecto: _proyectoAbierto!,
+        proyectoId: proyectoId,
+        proyectoInicial: _proyectoAbierto,
         onVolver: () {
           setState(() => _proyectoAbierto = null);
           _cargarTodo();
