@@ -367,13 +367,13 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           ],
         );
 
-      // PASO 3: Logo vectorizado SVG descargable + Paleta editable hex
+// PASO 3: Logo PNG sin fondo vectorizado + Vista previa + Paleta editable hex
       case 2:
         final etiquetas = ['Primario', 'Secundario', 'Acento', 'Fondo'];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('3. Logo Vectorizado y Paleta de Colores',
+            const Text('3. Logo Vectorizado (PNG sin fondo) y Paleta de Colores',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
             Wrap(
@@ -383,64 +383,140 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
                 ElevatedButton.icon(
                   onPressed: _guardando ? null : _subirYVectorizarLogo,
                   icon: const Icon(Icons.auto_fix_high),
-                  label: Text(_logoSvgUrl == null
-                      ? 'Subir y Vectorizar Logo (Sin Fondo)'
-                      : 'Reemplazar y Volver a Vectorizar'),
+                  label: Text(_logoProcUrl == null
+                      ? 'Subir y Procesar Logo (Sin Fondo)'
+                      : 'Reemplazar y Volver a Procesar'),
                 ),
-                if (_logoSvgUrl != null && _logoSvgUrl!.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => launchUrl(Uri.parse(_logoSvgUrl!)),
-                    icon: const Icon(Icons.download),
-                    label: const Text('Descargar Logo Vectorizado (.SVG)'),
-                  ),
                 if (_logoProcUrl != null && _logoProcUrl!.isNotEmpty)
                   OutlinedButton.icon(
                     onPressed: () => launchUrl(Uri.parse(_logoProcUrl!)),
-                    icon: const Icon(Icons.image_outlined),
-                    label: const Text('Descargar PNG 1080x1080'),
+                    icon: const Icon(Icons.download),
+                    label: const Text('Descargar PNG sin fondo (1080x1080)'),
+                  ),
+                if (_logoSvgUrl != null && _logoSvgUrl!.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(_logoSvgUrl!)),
+                    icon: const Icon(Icons.code),
+                    label: const Text('Descargar SVG'),
                   ),
               ],
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Paleta de colores extraída (puedes editar los códigos hexadecimales):',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 12),
+
+            // Vista previa lado a lado: Logo modificado + Paleta extraída
             Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              children: List.generate(4, (i) {
-                return SizedBox(
-                  width: 190,
-                  child: Row(
+              spacing: 24,
+              runSpacing: 20,
+              crossAxisAlignment: WrapCrossAlignment.start,
+              children: [
+                // Tarjeta de Vista Previa del Logo PNG sin fondo
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Vista previa del logo modificado (sin fondo):',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 240,
+                      height: 240,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.black12),
+                      ),
+                      child: (_logoProcUrl != null && _logoProcUrl!.isNotEmpty)
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.network(
+                                _logoProcUrl!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Center(
+                                  child: Text(
+                                    'No se pudo cargar\nla vista previa',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Colors.black45),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const Center(
+                              child: Text(
+                                'Sube un logo para ver\nla vista previa aquí',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.black45),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+
+                // Vista previa de la Paleta de colores editable
+                SizedBox(
+                  width: 420,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: _parseHex(_hexCtrls[i].text),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.black12),
+                      const Text(
+                        'Paleta de colores extraída (editable):',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 10),
+                      // Barra visual de la paleta completa
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Row(
+                          children: List.generate(4, (i) {
+                            return Expanded(
+                              child: Container(
+                                height: 32,
+                                color: _parseHex(_hexCtrls[i].text),
+                              ),
+                            );
+                          }),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _hexCtrls[i],
-                          decoration: InputDecoration(
-                            labelText: etiquetas[i],
-                            isDense: true,
-                          ),
-                          onChanged: (v) {
-                            setState(() => _paletaHex[i] = v.trim());
-                          },
-                        ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 12,
+                        children: List.generate(4, (i) {
+                          return SizedBox(
+                            width: 195,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: _parseHex(_hexCtrls[i].text),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.black12),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _hexCtrls[i],
+                                    decoration: InputDecoration(
+                                      labelText: etiquetas[i],
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      setState(() => _paletaHex[i] = v.trim());
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
                       ),
                     ],
                   ),
-                );
-              }),
+                ),
+              ],
             ),
           ],
         );
