@@ -8,6 +8,7 @@ import 'admin_servicios_view.dart';
 import 'admin_clientes_view.dart';
 import 'admin_vendedores_view.dart';
 import 'admin_presupuestos_view.dart';
+import 'proyectos_view.dart';
 import 'login_screen.dart';
 
 class DashboardShell extends StatefulWidget {
@@ -37,21 +38,24 @@ class _DashboardShellState extends State<DashboardShell> {
   Widget build(BuildContext context) {
     final List<Widget> vistas;
     if (_esAdmin) {
-      vistas = const [
-        AdminServiciosView(),
-        AdminClientesView(),
-        AdminVendedoresView(),
-        AdminPresupuestosView(),
+      vistas = [
+        const AdminServiciosView(),
+        const AdminClientesView(),
+        const AdminVendedoresView(),
+        const AdminPresupuestosView(),
+        ProyectosView(clienteId: widget.usuario.id),
       ];
     } else if (_esVendedor) {
-      vistas = const [
-        AdminServiciosView(),
-        AdminClientesView(),
+      vistas = [
+        const AdminServiciosView(),
+        const AdminClientesView(),
+        ProyectosView(clienteId: widget.usuario.id),
       ];
     } else {
       vistas = [
         ServiciosView(usuario: widget.usuario),
         FacturacionView(usuario: widget.usuario),
+        ProyectosView(clienteId: widget.usuario.id),
       ];
     }
 
@@ -132,15 +136,21 @@ class _DashboardShellState extends State<DashboardShell> {
                   _navItem(2, Icons.badge_rounded, 'Vendedores'),
                   const SizedBox(height: 6),
                   _navItem(3, Icons.request_quote_rounded, 'Presupuestos'),
+                  const SizedBox(height: 6),
+                  _navItem(4, Icons.folder_special_rounded, 'Proyectos'),
                 ] else if (_esVendedor) ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios y Comisiones'),
                   const SizedBox(height: 6),
                   _navItem(1, Icons.people_alt_rounded, 'Mis Clientes'),
+                  const SizedBox(height: 6),
+                  _navItem(2, Icons.folder_special_rounded, 'Proyectos'),
                 ] else ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios Activos'),
                   const SizedBox(height: 6),
-                  _navItem(
-                      1, Icons.receipt_long_rounded, 'Facturas y Presupuestos'),
+                  _navItem(1, Icons.receipt_long_rounded,
+                      'Facturas y Presupuestos'),
+                  const SizedBox(height: 6),
+                  _navItem(2, Icons.folder_special_rounded, 'Proyectos'),
                 ],
                 const Spacer(),
                 Container(
