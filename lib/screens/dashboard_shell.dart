@@ -139,8 +139,8 @@ class _DashboardShellState extends State<DashboardShell> {
                 ] else ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios Activos'),
                   const SizedBox(height: 6),
-                  _navItem(1, Icons.receipt_long_rounded,
-                      'Facturas y Presupuestos'),
+                  _navItem(
+                      1, Icons.receipt_long_rounded, 'Facturas y Presupuestos'),
                 ],
                 const Spacer(),
                 Container(
