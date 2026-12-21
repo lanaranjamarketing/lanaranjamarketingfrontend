@@ -105,12 +105,25 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: valor > 0 ? valor : null,
-              minHeight: 8,
-              backgroundColor: Colors.white,
-              color: const Color(0xFFF97316),
-            ),
+            child: valor > 0
+                ? TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: valor),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, animatedValue, __) {
+                      return LinearProgressIndicator(
+                        value: animatedValue,
+                        minHeight: 8,
+                        backgroundColor: Colors.white,
+                        color: const Color(0xFFF97316),
+                      );
+                    },
+                  )
+                : const LinearProgressIndicator(
+                    minHeight: 8,
+                    backgroundColor: Colors.white,
+                    color: Color(0xFFF97316),
+                  ),
           ),
         ],
       ),
@@ -150,7 +163,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: url != null
+              child: url != null && url.isNotEmpty
                   ? Image.network(
                       url,
                       fit: BoxFit.contain,
@@ -176,7 +189,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          if (url != null)
+          if (url != null && url.isNotEmpty)
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -196,11 +209,13 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etiquetas = ['Primario', 'Secundario', 'Acento', 'Fondo'];
-    final tieneLogoBase = logoPreviewBytes != null || logoProcUrl != null;
-    final tieneVariantesIA = logoMejoradoUrl != null ||
-        logoWebUrl != null ||
-        logoNegroUrl != null ||
-        logoBlancoUrl != null;
+    final tieneLogoBase = logoPreviewBytes != null ||
+        (logoProcUrl != null && logoProcUrl!.isNotEmpty);
+    final tieneVariantesIA =
+        (logoMejoradoUrl != null && logoMejoradoUrl!.isNotEmpty) ||
+            (logoWebUrl != null && logoWebUrl!.isNotEmpty) ||
+            (logoNegroUrl != null && logoNegroUrl!.isNotEmpty) ||
+            (logoBlancoUrl != null && logoBlancoUrl!.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,8 +241,9 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
               ),
             ),
             ElevatedButton.icon(
-              onPressed:
-                  (!tieneLogoBase || procesandoIA || guardando) ? null : onEmbellecerIA,
+              onPressed: (!tieneLogoBase || procesandoIA || guardando)
+                  ? null
+                  : onEmbellecerIA,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF1D1D1F),
                 foregroundColor: Colors.white,
@@ -246,13 +262,13 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                 procesandoIA ? 'Embelleciendo con Gemini...' : 'Embellecer con IA',
               ),
             ),
-            if (logoProcUrl != null)
+            if (logoProcUrl != null && logoProcUrl!.isNotEmpty)
               OutlinedButton.icon(
                 onPressed: () => onAbrirUrl(logoProcUrl!),
                 icon: const Icon(Icons.download),
                 label: const Text('Descargar PNG sin fondo (1080x1080)'),
               ),
-            if (logoSvgUrl != null)
+            if (logoSvgUrl != null && logoSvgUrl!.isNotEmpty)
               OutlinedButton.icon(
                 onPressed: () => onAbrirUrl(logoSvgUrl!),
                 icon: const Icon(Icons.code),
@@ -264,7 +280,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
           const SizedBox(height: 14),
           _tarjetaProgresoIA(),
         ],
-        if (googleFont != null) ...[
+        if (googleFont != null && googleFont!.isNotEmpty) ...[
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -320,7 +336,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     child: logoPreviewBytes != null
                         ? Image.memory(logoPreviewBytes!, fit: BoxFit.contain)
-                        : logoProcUrl != null
+                        : (logoProcUrl != null && logoProcUrl!.isNotEmpty)
                             ? Image.network(
                                 logoProcUrl!,
                                 fit: BoxFit.contain,
