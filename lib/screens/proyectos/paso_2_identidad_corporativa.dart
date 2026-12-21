@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 class Paso2IdentidadCorporativa extends StatelessWidget {
   final bool guardando;
   final bool procesandoIA;
+  final double progresoIA; // 0.0 a 1.0
+  final String estadoIA;
   final Uint8List? logoPreviewBytes;
   final String? logoOrigUrl;
   final String? logoProcUrl;
@@ -23,6 +25,8 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
     super.key,
     required this.guardando,
     required this.procesandoIA,
+    this.progresoIA = 0.0,
+    this.estadoIA = '',
     required this.logoPreviewBytes,
     required this.logoOrigUrl,
     required this.logoProcUrl,
@@ -46,6 +50,71 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
       if (val != null) return Color(val);
     }
     return const Color(0xFFF97316);
+  }
+
+  Widget _tarjetaProgresoIA() {
+    final double valor = progresoIA.clamp(0.0, 1.0);
+    final int porcentaje = (valor * 100).round();
+    final String texto = estadoIA.trim().isNotEmpty
+        ? estadoIA
+        : 'Rediseñando y vectorizando el logo con Gemini IA...';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Color(0xFFF97316),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1D1D1F),
+                  ),
+                ),
+              ),
+              if (porcentaje > 0)
+                Text(
+                  '$porcentaje%',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFF97316),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: valor > 0 ? valor : null,
+              minHeight: 8,
+              backgroundColor: Colors.white,
+              color: const Color(0xFFF97316),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _tarjetaVariante({
@@ -191,6 +260,10 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
               ),
           ],
         ),
+        if (procesandoIA) ...[
+          const SizedBox(height: 14),
+          _tarjetaProgresoIA(),
+        ],
         if (googleFont != null) ...[
           const SizedBox(height: 14),
           Container(
