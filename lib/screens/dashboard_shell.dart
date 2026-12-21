@@ -10,6 +10,7 @@ import 'admin_vendedores_view.dart';
 import 'admin_presupuestos_view.dart';
 import 'proyectos_view.dart';
 import 'login_screen.dart';
+import 'configuracion_view.dart';
 
 class DashboardShell extends StatefulWidget {
   final UsuarioModel usuario;
@@ -44,6 +45,7 @@ class _DashboardShellState extends State<DashboardShell> {
         const AdminVendedoresView(),
         const AdminPresupuestosView(),
         ProyectosView(clienteId: widget.usuario.id),
+        const ConfiguracionView(),
       ];
     } else if (_esVendedor) {
       vistas = [
@@ -138,6 +140,8 @@ class _DashboardShellState extends State<DashboardShell> {
                   _navItem(3, Icons.request_quote_rounded, 'Presupuestos'),
                   const SizedBox(height: 6),
                   _navItem(4, Icons.folder_special_rounded, 'Proyectos'),
+                  const SizedBox(height: 6),
+                  _navItem(5, Icons.settings_rounded, 'Configuración'),
                 ] else if (_esVendedor) ...[
                   _navItem(0, Icons.layers_rounded, 'Servicios y Comisiones'),
                   const SizedBox(height: 6),
