@@ -28,6 +28,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   int _pasoActual = 0;
   bool _cargando = true;
   bool _guardando = false;
+  bool _procesandoIA = false;
 
   String _titulo = 'Proyecto';
   String _subtitulo = '';
@@ -39,8 +40,14 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   final _refVisualCtrl = TextEditingController();
   final _notasAprobCtrl = TextEditingController();
 
+  String? _logoOrigUrl;
   String? _logoProcUrl;
   String? _logoSvgUrl;
+  String? _logoMejoradoUrl;
+  String? _logoWebUrl;
+  String? _logoNegroUrl;
+  String? _logoBlancoUrl;
+  String? _googleFont;
   Uint8List? _logoPreviewBytes;
 
   final List<String> _paletaHex = ['#F97316', '#1D1D1F', '#F59E0B', '#F5F5F7'];
@@ -83,8 +90,15 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _refVisualCtrl.text = (d['referencia_visual'] ?? '').toString();
     _notasAprobCtrl.text = (d['notas_aprobacion'] ?? '').toString();
 
-    _logoProcUrl = d['logo_procesado_url']?.toString();
-    _logoSvgUrl = d['logo_svg_url']?.toString();
+    _logoOrigUrl = _limpiarUrl(d['logo_original_url']);
+    _logoProcUrl = _limpiarUrl(d['logo_procesado_url']);
+    _logoSvgUrl = _limpiarUrl(d['logo_svg_url']);
+    _logoMejoradoUrl = _limpiarUrl(d['logo_mejorado_url']);
+    _logoWebUrl = _limpiarUrl(d['logo_web_url']);
+    _logoNegroUrl = _limpiarUrl(d['logo_negro_url']);
+    _logoBlancoUrl = _limpiarUrl(d['logo_blanco_url']);
+    final gf = d['google_font']?.toString().trim() ?? '';
+    _googleFont = gf.isNotEmpty ? gf : null;
 
     final rawPal = d['paletas_colores_json'];
     if (rawPal != null && rawPal.toString().isNotEmpty) {
@@ -92,22 +106,31 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         final decoded = jsonDecode(rawPal.toString());
         if (decoded is List && decoded.isNotEmpty && decoded.first is Map) {
           final m = decoded.first as Map;
-          final nuevos = [
-            (m['primario'] ?? '#F97316').toString(),
-            (m['secundario'] ?? '#1D1D1F').toString(),
-            (m['acento'] ?? '#F59E0B').toString(),
-            (m['fondo'] ?? '#F5F5F7').toString(),
-          ];
-          for (int i = 0; i < 4; i++) {
-            _paletaHex[i] = nuevos[i];
-            _hexCtrls[i].text = nuevos[i];
-          }
+          _aplicarPaletaMap(m);
         }
       } catch (_) {}
     }
 
     final paso = int.tryParse(d['paso_actual']?.toString() ?? '0') ?? 0;
     _pasoActual = paso.clamp(0, 3);
+  }
+
+  String? _limpiarUrl(dynamic value) {
+    final s = value?.toString().trim() ?? '';
+    return s.isNotEmpty ? s : null;
+  }
+
+  void _aplicarPaletaMap(Map m) {
+    final nuevos = [
+      (m['primario'] ?? '#F97316').toString(),
+      (m['secundario'] ?? '#1D1D1F').toString(),
+      (m['acento'] ?? '#F59E0B').toString(),
+      (m['fondo'] ?? '#F5F5F7').toString(),
+    ];
+    for (int i = 0; i < 4; i++) {
+      _paletaHex[i] = nuevos[i];
+      _hexCtrls[i].text = nuevos[i];
+    }
   }
 
   Future<void> _cargarDetalle() async {
@@ -137,6 +160,13 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       if (val != null) return Color(val);
     }
     return const Color(0xFFF97316);
+  }
+
+  Future<void> _abrirUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Future<void> _subirYVectorizarLogo() async {
@@ -177,25 +207,16 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
 
       if (res.statusCode == 200 && data['ok'] == true) {
         setState(() {
-          _logoProcUrl = data['logo_procesado_url']?.toString();
-          _logoSvgUrl = data['logo_svg_url']?.toString();
+          _logoOrigUrl = _limpiarUrl(data['logo_original_url']);
+          _logoProcUrl = _limpiarUrl(data['logo_procesado_url']);
+          _logoSvgUrl = _limpiarUrl(data['logo_svg_url']);
           if (data['logo_base64'] != null &&
               data['logo_base64'].toString().isNotEmpty) {
             _logoPreviewBytes = base64Decode(data['logo_base64'].toString());
           }
           final paletas = data['paletas'];
           if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
-            final m = paletas.first as Map;
-            final nuevos = [
-              (m['primario'] ?? '#F97316').toString(),
-              (m['secundario'] ?? '#1D1D1F').toString(),
-              (m['acento'] ?? '#F59E0B').toString(),
-              (m['fondo'] ?? '#F5F5F7').toString(),
-            ];
-            for (int i = 0; i < 4; i++) {
-              _paletaHex[i] = nuevos[i];
-              _hexCtrls[i].text = nuevos[i];
-            }
+            _aplicarPaletaMap(paletas.first as Map);
           }
         });
         if (!mounted) return;
@@ -226,6 +247,62 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       );
     } finally {
       if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _embellecerConIA() async {
+    setState(() => _procesandoIA = true);
+    try {
+      final res = await http.post(
+        Uri.parse('$_apiBase?action=embellecer_logo'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'id': widget.proyectoId}),
+      );
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (!mounted) return;
+
+      if (res.statusCode == 200 && data['ok'] == true) {
+        final urls = data['urls'] as Map<String, dynamic>? ?? {};
+        final paletas = data['paletas'];
+        setState(() {
+          _logoMejoradoUrl = _limpiarUrl(urls['logo_mejorado_url']);
+          _logoWebUrl = _limpiarUrl(urls['logo_web_url']);
+          _logoNegroUrl = _limpiarUrl(urls['logo_negro_url']);
+          _logoBlancoUrl = _limpiarUrl(urls['logo_blanco_url']);
+          _logoSvgUrl = _limpiarUrl(urls['logo_svg_url']) ?? _logoSvgUrl;
+          final gf = urls['google_font']?.toString().trim() ?? '';
+          _googleFont = gf.isNotEmpty ? gf : _googleFont;
+          if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
+            _aplicarPaletaMap(paletas.first as Map);
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Logo embellecido con IA. Google Font sugerida: ${_googleFont ?? "Poppins"}',
+            ),
+            backgroundColor: const Color(0xFF047857),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                data['error']?.toString() ?? 'Error al embellecer con IA'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al conectar con Gemini: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _procesandoIA = false);
     }
   }
 
@@ -337,6 +414,79 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     );
   }
 
+  Widget _tarjetaVariante({
+    required String titulo,
+    required String? url,
+    required Color fondo,
+    double ancho = 200,
+    double alto = 150,
+  }) {
+    final esOscuro = fondo.computeLuminance() < 0.3;
+    return Container(
+      width: ancho,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo,
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            height: alto,
+            decoration: BoxDecoration(
+              color: fondo,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: url != null
+                  ? Image.network(
+                      url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: Text(
+                          'Error al cargar',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: esOscuro ? Colors.white70 : Colors.black45,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        'Pendiente',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: esOscuro ? Colors.white54 : Colors.black38,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (url != null)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _abrirUrl(url),
+                icon: const Icon(Icons.download, size: 15),
+                label:
+                    const Text('Descargar PNG', style: TextStyle(fontSize: 12)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _contenidoPaso() {
     switch (_pasoActual) {
       case 0:
@@ -395,11 +545,17 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
 
       case 2:
         final etiquetas = ['Primario', 'Secundario', 'Acento', 'Fondo'];
+        final tieneLogoBase = _logoPreviewBytes != null || _logoProcUrl != null;
+        final tieneVariantesIA = _logoMejoradoUrl != null ||
+            _logoWebUrl != null ||
+            _logoNegroUrl != null ||
+            _logoBlancoUrl != null;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-                '3. Logo Vectorizado (PNG sin fondo) y Paleta de Colores',
+                '3. Logo Vectorizado (PNG sin fondo), Embellecimiento IA y Paleta',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
             Wrap(
@@ -407,28 +563,78 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
               runSpacing: 12,
               children: [
                 ElevatedButton.icon(
-                  onPressed: _guardando ? null : _subirYVectorizarLogo,
+                  onPressed: (_guardando || _procesandoIA)
+                      ? null
+                      : _subirYVectorizarLogo,
                   icon: const Icon(Icons.auto_fix_high),
                   label: Text(_guardando
                       ? 'Procesando logo...'
-                      : (_logoPreviewBytes == null && _logoProcUrl == null)
+                      : !tieneLogoBase
                           ? 'Subir y Procesar Logo (Sin Fondo)'
                           : 'Reemplazar y Volver a Procesar'),
                 ),
-                if (_logoProcUrl != null && _logoProcUrl!.isNotEmpty)
+                ElevatedButton.icon(
+                  onPressed: (!tieneLogoBase || _procesandoIA || _guardando)
+                      ? null
+                      : _embellecerConIA,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1D1D1F),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: _procesandoIA
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(_procesandoIA
+                      ? 'Embelleciendo con Gemini...'
+                      : 'Embellecer con IA'),
+                ),
+                if (_logoProcUrl != null)
                   OutlinedButton.icon(
-                    onPressed: () => launchUrl(Uri.parse(_logoProcUrl!)),
+                    onPressed: () => _abrirUrl(_logoProcUrl!),
                     icon: const Icon(Icons.download),
                     label: const Text('Descargar PNG sin fondo (1080x1080)'),
                   ),
-                if (_logoSvgUrl != null && _logoSvgUrl!.isNotEmpty)
+                if (_logoSvgUrl != null)
                   OutlinedButton.icon(
-                    onPressed: () => launchUrl(Uri.parse(_logoSvgUrl!)),
+                    onPressed: () => _abrirUrl(_logoSvgUrl!),
                     icon: const Icon(Icons.code),
                     label: const Text('Descargar SVG'),
                   ),
               ],
             ),
+            if (_googleFont != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFED7AA)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.font_download_outlined,
+                        size: 18, color: Color(0xFFF97316)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Tipografía sugerida (Google Fonts): $_googleFont',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1D1D1F),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 22),
             Wrap(
               spacing: 28,
@@ -456,7 +662,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
                         child: _logoPreviewBytes != null
                             ? Image.memory(_logoPreviewBytes!,
                                 fit: BoxFit.contain)
-                            : (_logoProcUrl != null && _logoProcUrl!.isNotEmpty)
+                            : _logoProcUrl != null
                                 ? Image.network(
                                     _logoProcUrl!,
                                     fit: BoxFit.contain,
@@ -543,6 +749,49 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
                 ),
               ],
             ),
+            if (tieneVariantesIA) ...[
+              const SizedBox(height: 28),
+              const Divider(),
+              const SizedBox(height: 16),
+              const Text(
+                'Antes / Después y Versiones Generadas (Alta Resolución PNG sin fondo)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  _tarjetaVariante(
+                    titulo: 'Antes (Original)',
+                    url: _logoOrigUrl ?? _logoProcUrl,
+                    fondo: const Color(0xFFE5E7EB),
+                  ),
+                  _tarjetaVariante(
+                    titulo: 'Después (Mejorado IA)',
+                    url: _logoMejoradoUrl,
+                    fondo: const Color(0xFFE5E7EB),
+                  ),
+                  _tarjetaVariante(
+                    titulo: 'Versión Negro (Sin fondo)',
+                    url: _logoNegroUrl,
+                    fondo: const Color(0xFFF3F4F6),
+                  ),
+                  _tarjetaVariante(
+                    titulo: 'Versión Blanco (Sin fondo)',
+                    url: _logoBlancoUrl,
+                    fondo: const Color(0xFF1D1D1F),
+                  ),
+                  _tarjetaVariante(
+                    titulo: 'Versión Web Horizontal (Icono + Nombre)',
+                    url: _logoWebUrl,
+                    fondo: const Color(0xFFE5E7EB),
+                    ancho: 320,
+                    alto: 150,
+                  ),
+                ],
+              ),
+            ],
           ],
         );
 
