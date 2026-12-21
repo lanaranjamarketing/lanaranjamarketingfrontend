@@ -115,10 +115,14 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _pasoActual = paso.clamp(0, 3);
   }
 
-  String? _limpiarUrl(dynamic value) {
-    final s = value?.toString().trim() ?? '';
-    return s.isNotEmpty ? s : null;
-  }
+String? _limpiarUrl(dynamic value) {
+  final s = value?.toString().trim() ?? '';
+  if (s.isEmpty) return null;
+  return s.replaceFirst(
+    'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/uploads/',
+    '/uploads/',
+  );
+}
 
   void _aplicarPaletaMap(Map m) {
     final nuevos = [
