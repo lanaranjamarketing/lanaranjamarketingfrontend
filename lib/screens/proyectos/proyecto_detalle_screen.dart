@@ -36,6 +36,8 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   bool _cargando = true;
   bool _guardando = false;
   bool _procesandoIA = false;
+  double _progresoIA = 0.0;
+  String _estadoIA = '';
 
   String _titulo = 'Proyecto';
   String _subtitulo = '';
@@ -256,49 +258,84 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   }
 
   Future<void> _embellecerConIA() async {
-    setState(() => _procesandoIA = true);
-    try {
-      final res = await http.post(
-        Uri.parse('$_apiBase?action=embellecer_logo'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'id': widget.proyectoId}),
-      );
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      if (!mounted) return;
+    setState(() {
+      _procesandoIA = true;
+      _progresoIA = 0.15;
+      _estadoIA = '1/2 Rediseñando logo con Gemini Image...';
+    });
 
-      if (res.statusCode == 200 && data['ok'] == true) {
-        final urls = data['urls'] as Map<String, dynamic>? ?? {};
-        final paletas = data['paletas'];
-        setState(() {
-          _logoMejoradoUrl = _normalizarUrl(urls['logo_mejorado_url']);
-          _logoWebUrl = _normalizarUrl(urls['logo_web_url']);
-          _logoNegroUrl = _normalizarUrl(urls['logo_negro_url']);
-          _logoBlancoUrl = _normalizarUrl(urls['logo_blanco_url']);
-          _logoSvgUrl = _normalizarUrl(urls['logo_svg_url']) ?? _logoSvgUrl;
-          final gf = urls['google_font']?.toString().trim() ?? '';
-          _googleFont = gf.isNotEmpty ? gf : _googleFont;
-          if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
-            _aplicarPaletaMap(paletas.first as Map);
-          }
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Logo embellecido con IA. Google Font sugerida: ${_googleFont ?? "Poppins"}',
-            ),
-            backgroundColor: const Color(0xFF047857),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              data['error']?.toString() ?? 'Error al embellecer con IA',
-            ),
-            backgroundColor: Colors.redAccent,
-          ),
+    try {
+      // PASO 1: Rediseñar / vectorizar con Gemini Image
+      final res1 = await http
+          .post(
+            Uri.parse('$_apiBase?action=redisenar_logo_ia'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'id': widget.proyectoId}),
+          )
+          .timeout(const Duration(seconds: 60));
+
+      final data1 = jsonDecode(res1.body) as Map<String, dynamic>;
+      if (res1.statusCode != 200 || data1['ok'] != true) {
+        throw Exception(
+          data1['error']?.toString() ??
+              'Error al rediseñar el logo con Gemini (HTTP ${res1.statusCode}).',
         );
       }
+
+      if (!mounted) return;
+      setState(() {
+        _progresoIA = 0.55;
+        _estadoIA = '2/2 Limpiando fondo, extrayendo paleta y 4 variantes...';
+      });
+
+      // PASO 2: Limpiar fondo, extraer paleta/fuente y generar las 4 variantes + SVG
+      final res2 = await http
+          .post(
+            Uri.parse('$_apiBase?action=generar_variantes_ia'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'id': widget.proyectoId,
+              'slug': data1['slug'],
+              'redisenado_file': data1['redisenado_file'],
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+
+      final data2 = jsonDecode(res2.body) as Map<String, dynamic>;
+      if (res2.statusCode != 200 || data2['ok'] != true) {
+        throw Exception(
+          data2['error']?.toString() ??
+              'Error al generar las variantes (HTTP ${res2.statusCode}).',
+        );
+      }
+
+      final urls = data2['urls'] as Map<String, dynamic>? ?? {};
+      final paletas = data2['paletas'];
+
+      if (!mounted) return;
+      setState(() {
+        _progresoIA = 1.0;
+        _estadoIA = '¡Listo! Logo en alta resolución y variantes generadas.';
+        _logoMejoradoUrl = _normalizarUrl(urls['logo_mejorado_url']);
+        _logoWebUrl = _normalizarUrl(urls['logo_web_url']);
+        _logoNegroUrl = _normalizarUrl(urls['logo_negro_url']);
+        _logoBlancoUrl = _normalizarUrl(urls['logo_blanco_url']);
+        _logoSvgUrl = _normalizarUrl(urls['logo_svg_url']) ?? _logoSvgUrl;
+        final gf = urls['google_font']?.toString().trim() ?? '';
+        _googleFont = gf.isNotEmpty ? gf : _googleFont;
+        if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
+          _aplicarPaletaMap(paletas.first as Map);
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Logo embellecido con IA. Google Font sugerida: ${_googleFont ?? "Poppins"}',
+          ),
+          backgroundColor: const Color(0xFF047857),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -308,7 +345,13 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _procesandoIA = false);
+      if (mounted) {
+        setState(() {
+          _procesandoIA = false;
+          _progresoIA = 0.0;
+          _estadoIA = '';
+        });
+      }
     }
   }
 
@@ -434,6 +477,8 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         return Paso2IdentidadCorporativa(
           guardando: _guardando,
           procesandoIA: _procesandoIA,
+          progresoIA: _progresoIA,
+          estadoIA: _estadoIA,
           logoPreviewBytes: _logoPreviewBytes,
           logoOrigUrl: _logoOrigUrl,
           logoProcUrl: _logoProcUrl,
