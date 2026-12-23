@@ -134,6 +134,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
     required double comisionPorcentaje,
     required String ciclo,
     required int? limitePorCliente,
+    required int? seccionesInternas,
     required List<int> serviciosIds,
     required bool activo,
   }) async {
@@ -145,6 +146,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
       'comision_porcentaje': comisionPorcentaje,
       'ciclo': ciclo,
       'limite_por_cliente': limitePorCliente,
+      'secciones_internas': seccionesInternas,
       'servicios_ids': serviciosIds,
       'activo': activo ? 1 : 0,
     });
@@ -421,6 +423,8 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
 
     final limiteCtrl = TextEditingController(
         text: promo?['limite_por_cliente']?.toString() ?? '');
+    final seccionesCtrl = TextEditingController(
+        text: promo?['secciones_internas']?.toString() ?? '');
     String ciclo = promo?['ciclo']?.toString() ?? 'unico';
     bool activo = (promo?['activo']?.toString() ?? '1') == '1';
     final selectedIds = <int>{
@@ -509,7 +513,11 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
                         Expanded(
                           child: TextField(
                             controller: limiteCtrl,
@@ -517,6 +525,18 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                             decoration: const InputDecoration(
                               labelText: 'Límite / cliente',
                               hintText: 'Ej. 1',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: seccionesCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Secciones Internas',
+                              hintText: 'Ej. 5',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -628,6 +648,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                 onPressed: () async {
                   if (nombreCtrl.text.trim().isEmpty) return;
                   final lim = int.tryParse(limiteCtrl.text.trim());
+                  final sec = int.tryParse(seccionesCtrl.text.trim());
                   Navigator.pop(ctx);
                   await _guardarPromocion(
                     id: isEdit ? int.tryParse(promo['id'].toString()) : null,
@@ -641,6 +662,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                         comisionOriginal,
                     ciclo: ciclo,
                     limitePorCliente: (lim != null && lim > 0) ? lim : null,
+                    seccionesInternas: (sec != null && sec > 0) ? sec : null,
                     serviciosIds: selectedIds.toList(),
                     activo: activo,
                   );
@@ -938,6 +960,7 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
             double.tryParse(p['comision_porcentaje']?.toString() ?? '0') ?? 0.0;
         final comMonto =
             double.tryParse(p['comision_monto']?.toString() ?? '0') ?? 0.0;
+        final secciones = p['secciones_internas'];
 
         return Container(
           padding: const EdgeInsets.all(20),
@@ -967,6 +990,26 @@ class _AdminServiciosViewState extends State<AdminServiciosView>
                           color: Colors.white),
                     ),
                   ),
+                  if (secciones != null &&
+                      secciones.toString().isNotEmpty &&
+                      secciones.toString() != '0') ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$secciones secciones',
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF374151)),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   if (p['limite_por_cliente'] != null)
                     Text(
