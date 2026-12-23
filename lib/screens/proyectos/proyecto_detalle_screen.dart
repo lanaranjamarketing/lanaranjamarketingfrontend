@@ -29,7 +29,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host';
   static const String _apiBase = '$_hostBase/proyectos_api.php';
 
-  static const int _ultimoPaso = 2;
+  static const int _ultimoPaso = 3;
 
   int _pasoActual = 0;
   bool _cargando = true;
@@ -47,6 +47,14 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   final _notasAprobCtrl = TextEditingController();
   final _googleFontCtrl = TextEditingController();
 
+  // Paso 3: Secciones internas e información corporativa
+  int _maxSecciones = 5;
+  final List<TextEditingController> _seccionesCtrls = [];
+  final _misionCtrl = TextEditingController();
+  final _visionCtrl = TextEditingController();
+  final _historiaCtrl = TextEditingController();
+  final _quienesSomosCtrl = TextEditingController();
+
   String? _logoOrigUrl;
   String? _logoProcUrl;
   String? _logoSvgUrl;
@@ -62,6 +70,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   void initState() {
     super.initState();
     _hexCtrls = _paletaHex.map((h) => TextEditingController(text: h)).toList();
+    _cargarSeccionesPorDefecto();
     if (widget.proyectoInicial != null) {
       _aplicarDatos(widget.proyectoInicial!);
     }
@@ -76,10 +85,53 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _refVisualCtrl.dispose();
     _notasAprobCtrl.dispose();
     _googleFontCtrl.dispose();
+    _misionCtrl.dispose();
+    _visionCtrl.dispose();
+    _historiaCtrl.dispose();
+    _quienesSomosCtrl.dispose();
+    for (final c in _seccionesCtrls) {
+      c.dispose();
+    }
     for (final c in _hexCtrls) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _limpiarSeccionesCtrls() {
+    for (final c in _seccionesCtrls) {
+      c.dispose();
+    }
+    _seccionesCtrls.clear();
+  }
+
+  void _cargarSeccionesPorDefecto() {
+    _limpiarSeccionesCtrls();
+    _seccionesCtrls.add(TextEditingController(text: 'Home'));
+    _seccionesCtrls.add(TextEditingController(text: 'Contacto'));
+  }
+
+  void _agregarSeccion() {
+    if (_seccionesCtrls.length >= _maxSecciones) return;
+    setState(() {
+      _seccionesCtrls.add(TextEditingController(text: ''));
+    });
+  }
+
+  void _eliminarSeccion(int index) {
+    if (_seccionesCtrls.length <= 1) return;
+    setState(() {
+      final ctrl = _seccionesCtrls.removeAt(index);
+      ctrl.dispose();
+    });
+  }
+
+  void _reordenarSecciones(int oldIndex, int newIndex) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = _seccionesCtrls.removeAt(oldIndex);
+      _seccionesCtrls.insert(newIndex, item);
+    });
   }
 
   String? _normalizarUrl(dynamic value) {
@@ -111,6 +163,38 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _refVisualCtrl.text = (d['referencia_visual'] ?? '').toString();
     _notasAprobCtrl.text = (d['notas_aprobacion'] ?? '').toString();
     _googleFontCtrl.text = (d['google_font'] ?? '').toString().trim();
+
+    // Límite de secciones según el plan/promoción
+    final maxSec = int.tryParse(
+          (d['max_secciones'] ?? d['secciones_internas'] ?? '').toString(),
+        ) ??
+        0;
+    if (maxSec > 0) _maxSecciones = maxSec;
+
+    // Información corporativa opcional
+    _misionCtrl.text = (d['mision'] ?? '').toString();
+    _visionCtrl.text = (d['vision'] ?? '').toString();
+    _historiaCtrl.text = (d['historia'] ?? '').toString();
+    _quienesSomosCtrl.text = (d['quienes_somos'] ?? '').toString();
+
+    // Secciones guardadas o por defecto (Home y Contacto)
+    final rawSec = d['secciones_json'];
+    if (rawSec != null && rawSec.toString().trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawSec.toString());
+        if (decoded is List && decoded.isNotEmpty) {
+          _limpiarSeccionesCtrls();
+          for (final item in decoded) {
+            final nombre = item is Map
+                ? (item['nombre'] ?? '').toString()
+                : item.toString();
+            _seccionesCtrls.add(TextEditingController(text: nombre));
+          }
+        }
+      } catch (_) {}
+    } else if (_seccionesCtrls.isEmpty) {
+      _cargarSeccionesPorDefecto();
+    }
 
     _logoOrigUrl = _normalizarUrl(d['logo_original_url']);
     _logoProcUrl = _normalizarUrl(d['logo_procesado_url']);
@@ -288,6 +372,15 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         }
       ]);
 
+      final seccionesList = <Map<String, dynamic>>[];
+      for (int i = 0; i < _seccionesCtrls.length; i++) {
+        final nombre = _seccionesCtrls[i].text.trim();
+        if (nombre.isNotEmpty) {
+          seccionesList.add({'orden': i + 1, 'nombre': nombre});
+        }
+      }
+      final seccionesJson = jsonEncode(seccionesList);
+
       final esAprobacion = _pasoActual == _ultimoPaso;
       final siguientePaso = esAprobacion ? _ultimoPaso : _pasoActual + 1;
       final res = await http.post(
@@ -301,6 +394,11 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           'referencia_visual': _refVisualCtrl.text.trim(),
           'paletas_colores_json': paletasJson,
           'google_font': _googleFontCtrl.text.trim(),
+          'secciones_json': seccionesJson,
+          'mision': _misionCtrl.text.trim(),
+          'vision': _visionCtrl.text.trim(),
+          'historia': _historiaCtrl.text.trim(),
+          'quienes_somos': _quienesSomosCtrl.text.trim(),
           'notas_aprobacion': _notasAprobCtrl.text.trim(),
           'paso_actual': siguientePaso,
           if (esAprobacion) 'estado': 'APROBADO',
@@ -412,6 +510,18 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           onAbrirUrl: _abrirUrl,
           onColorChanged: (i, v) => setState(() => _paletaHex[i] = v.trim()),
         );
+      case 2:
+        return Paso3SeccionesInternas(
+          maxSecciones: _maxSecciones,
+          seccionesCtrls: _seccionesCtrls,
+          onAgregarSeccion: _agregarSeccion,
+          onEliminarSeccion: _eliminarSeccion,
+          onReordenar: _reordenarSecciones,
+          misionCtrl: _misionCtrl,
+          visionCtrl: _visionCtrl,
+          historiaCtrl: _historiaCtrl,
+          quienesSomosCtrl: _quienesSomosCtrl,
+        );
       default:
         return Paso3Aprobacion(notasAprobCtrl: _notasAprobCtrl);
     }
@@ -481,9 +591,11 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
                     children: [
                       _botonPaso(0, 'Datos del Proyecto'),
                       const SizedBox(width: 8),
-                      _botonPaso(1, 'Identidad Corporativa (Logo y Paleta)'),
+                      _botonPaso(1, 'Identidad Corporativa'),
                       const SizedBox(width: 8),
-                      _botonPaso(2, 'Aprobación'),
+                      _botonPaso(2, 'Secciones Internas'),
+                      const SizedBox(width: 8),
+                      _botonPaso(3, 'Aprobación'),
                     ],
                   ),
                   const SizedBox(height: 18),
