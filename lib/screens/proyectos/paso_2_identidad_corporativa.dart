@@ -123,14 +123,18 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                           : Image.network(
                               url,
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => Center(
-                                child: Text(
-                                  'Error al cargar',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: esOscuro
-                                        ? Colors.white70
-                                        : Colors.black45,
+                              errorBuilder: (_, error, __) => Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: Text(
+                                    'Error: $error\n$url',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      color: esOscuro
+                                          ? Colors.white70
+                                          : Colors.black54,
+                                    ),
                                   ),
                                 ),
                               ),
