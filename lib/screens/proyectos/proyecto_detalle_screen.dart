@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -35,9 +34,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   int _pasoActual = 0;
   bool _cargando = true;
   bool _guardando = false;
-  bool _procesandoIA = false;
-  double _progresoIA = 0.0;
-  String _estadoIA = '';
+  String? _subiendoTipo;
 
   String _titulo = 'Proyecto';
   String _subtitulo = '';
@@ -48,6 +45,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   final _descNegocioCtrl = TextEditingController();
   final _refVisualCtrl = TextEditingController();
   final _notasAprobCtrl = TextEditingController();
+  final _googleFontCtrl = TextEditingController();
 
   String? _logoOrigUrl;
   String? _logoProcUrl;
@@ -56,8 +54,6 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   String? _logoWebUrl;
   String? _logoNegroUrl;
   String? _logoBlancoUrl;
-  String? _googleFont;
-  Uint8List? _logoPreviewBytes;
 
   final List<String> _paletaHex = ['#F97316', '#1D1D1F', '#F59E0B', '#F5F5F7'];
   late final List<TextEditingController> _hexCtrls;
@@ -79,6 +75,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _descNegocioCtrl.dispose();
     _refVisualCtrl.dispose();
     _notasAprobCtrl.dispose();
+    _googleFontCtrl.dispose();
     for (final c in _hexCtrls) {
       c.dispose();
     }
@@ -106,6 +103,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _descNegocioCtrl.text = (d['descripcion_negocio'] ?? '').toString();
     _refVisualCtrl.text = (d['referencia_visual'] ?? '').toString();
     _notasAprobCtrl.text = (d['notas_aprobacion'] ?? '').toString();
+    _googleFontCtrl.text = (d['google_font'] ?? '').toString().trim();
 
     _logoOrigUrl = _normalizarUrl(d['logo_original_url']);
     _logoProcUrl = _normalizarUrl(d['logo_procesado_url']);
@@ -114,9 +112,6 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _logoWebUrl = _normalizarUrl(d['logo_web_url']);
     _logoNegroUrl = _normalizarUrl(d['logo_negro_url']);
     _logoBlancoUrl = _normalizarUrl(d['logo_blanco_url']);
-
-    final gf = d['google_font']?.toString().trim() ?? '';
-    _googleFont = gf.isNotEmpty ? gf : null;
 
     final rawPal = d['paletas_colores_json'];
     if (rawPal != null && rawPal.toString().isNotEmpty) {
@@ -173,9 +168,15 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     }
   }
 
-  Future<void> _subirYVectorizarLogo() async {
+  Future<void> _subirVarianteLogo(String tipo) async {
+    final esSvg = tipo == 'svg';
     final pick = await FilePicker.platform.pickFiles(
-      type: FileType.image,
+      type: FileType.custom,
+      allowedExtensions: esSvg
+          ? ['svg']
+          : (tipo == 'original'
+              ? ['png', 'jpg', 'jpeg', 'webp']
+              : ['png', 'webp']),
       withData: true,
     );
     if (pick == null || pick.files.isEmpty) return;
@@ -191,16 +192,17 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       return;
     }
 
-    setState(() => _guardando = true);
+    setState(() => _subiendoTipo = tipo);
     try {
       final req = http.MultipartRequest(
         'POST',
-        Uri.parse('$_apiBase?action=procesar_logo'),
+        Uri.parse('$_apiBase?action=subir_variante_logo'),
       );
       req.fields['id'] = widget.proyectoId.toString();
+      req.fields['tipo'] = tipo;
       req.files.add(
         http.MultipartFile.fromBytes(
-          'logo',
+          'archivo',
           file.bytes!,
           filename: file.name,
         ),
@@ -211,25 +213,34 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
 
       if (res.statusCode == 200 && data['ok'] == true) {
+        final nuevaUrl = _normalizarUrl(data['url']);
         setState(() {
-          _logoOrigUrl = _normalizarUrl(data['logo_original_url']);
-          _logoProcUrl = _normalizarUrl(data['logo_procesado_url']);
-          _logoSvgUrl = _normalizarUrl(data['logo_svg_url']);
-          if (data['logo_base64'] != null &&
-              data['logo_base64'].toString().isNotEmpty) {
-            _logoPreviewBytes = base64Decode(data['logo_base64'].toString());
-          }
-          final paletas = data['paletas'];
-          if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
-            _aplicarPaletaMap(paletas.first as Map);
+          switch (tipo) {
+            case 'original':
+              _logoOrigUrl = nuevaUrl;
+              break;
+            case 'mejorado':
+              _logoMejoradoUrl = nuevaUrl;
+              _logoProcUrl = nuevaUrl;
+              break;
+            case 'web':
+              _logoWebUrl = nuevaUrl;
+              break;
+            case 'negro':
+              _logoNegroUrl = nuevaUrl;
+              break;
+            case 'blanco':
+              _logoBlancoUrl = nuevaUrl;
+              break;
+            case 'svg':
+              _logoSvgUrl = nuevaUrl;
+              break;
           }
         });
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Logo procesado: fondo limpiado, vectorizado y paleta extraída.',
-            ),
+            content: Text('Archivo subido correctamente.'),
             backgroundColor: Color(0xFF047857),
           ),
         );
@@ -248,110 +259,12 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al subir logo: $e'),
+          content: Text('Error al subir archivo: $e'),
           backgroundColor: Colors.redAccent,
         ),
       );
     } finally {
-      if (mounted) setState(() => _guardando = false);
-    }
-  }
-
-  Future<void> _embellecerConIA() async {
-    setState(() {
-      _procesandoIA = true;
-      _progresoIA = 0.15;
-      _estadoIA = '1/2 Rediseñando logo con Gemini Image...';
-    });
-
-    try {
-      // PASO 1: Rediseñar / vectorizar con Gemini Image
-      final res1 = await http
-          .post(
-            Uri.parse('$_apiBase?action=redisenar_logo_ia'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'id': widget.proyectoId}),
-          )
-          .timeout(const Duration(seconds: 60));
-
-      final data1 = jsonDecode(res1.body) as Map<String, dynamic>;
-      if (res1.statusCode != 200 || data1['ok'] != true) {
-        throw Exception(
-          data1['error']?.toString() ??
-              'Error al rediseñar el logo con Gemini (HTTP ${res1.statusCode}).',
-        );
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _progresoIA = 0.55;
-        _estadoIA = '2/2 Limpiando fondo, extrayendo paleta y 4 variantes...';
-      });
-
-      // PASO 2: Limpiar fondo, extraer paleta/fuente y generar las 4 variantes + SVG
-      final res2 = await http
-          .post(
-            Uri.parse('$_apiBase?action=generar_variantes_ia'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'id': widget.proyectoId,
-              'slug': data1['slug'],
-              'redisenado_file': data1['redisenado_file'],
-            }),
-          )
-          .timeout(const Duration(seconds: 60));
-
-      final data2 = jsonDecode(res2.body) as Map<String, dynamic>;
-      if (res2.statusCode != 200 || data2['ok'] != true) {
-        throw Exception(
-          data2['error']?.toString() ??
-              'Error al generar las variantes (HTTP ${res2.statusCode}).',
-        );
-      }
-
-      final urls = data2['urls'] as Map<String, dynamic>? ?? {};
-      final paletas = data2['paletas'];
-
-      if (!mounted) return;
-      setState(() {
-        _progresoIA = 1.0;
-        _estadoIA = '¡Listo! Logo en alta resolución y variantes generadas.';
-        _logoMejoradoUrl = _normalizarUrl(urls['logo_mejorado_url']);
-        _logoWebUrl = _normalizarUrl(urls['logo_web_url']);
-        _logoNegroUrl = _normalizarUrl(urls['logo_negro_url']);
-        _logoBlancoUrl = _normalizarUrl(urls['logo_blanco_url']);
-        _logoSvgUrl = _normalizarUrl(urls['logo_svg_url']) ?? _logoSvgUrl;
-        final gf = urls['google_font']?.toString().trim() ?? '';
-        _googleFont = gf.isNotEmpty ? gf : _googleFont;
-        if (paletas is List && paletas.isNotEmpty && paletas.first is Map) {
-          _aplicarPaletaMap(paletas.first as Map);
-        }
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Logo embellecido con IA. Google Font sugerida: ${_googleFont ?? "Poppins"}',
-          ),
-          backgroundColor: const Color(0xFF047857),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al conectar con Gemini: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _procesandoIA = false;
-          _progresoIA = 0.0;
-          _estadoIA = '';
-        });
-      }
+      if (mounted) setState(() => _subiendoTipo = null);
     }
   }
 
@@ -380,6 +293,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           'descripcion_negocio': _descNegocioCtrl.text.trim(),
           'referencia_visual': _refVisualCtrl.text.trim(),
           'paletas_colores_json': paletasJson,
+          'google_font': _googleFontCtrl.text.trim(),
           'notas_aprobacion': _notasAprobCtrl.text.trim(),
           'paso_actual': siguientePaso,
           if (esAprobacion) 'estado': 'APROBADO',
@@ -476,10 +390,8 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       case 1:
         return Paso2IdentidadCorporativa(
           guardando: _guardando,
-          procesandoIA: _procesandoIA,
-          progresoIA: _progresoIA,
-          estadoIA: _estadoIA,
-          logoPreviewBytes: _logoPreviewBytes,
+          subiendoTipo: _subiendoTipo,
+          logoPreviewBytes: null,
           logoOrigUrl: _logoOrigUrl,
           logoProcUrl: _logoProcUrl,
           logoSvgUrl: _logoSvgUrl,
@@ -487,10 +399,9 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           logoWebUrl: _logoWebUrl,
           logoNegroUrl: _logoNegroUrl,
           logoBlancoUrl: _logoBlancoUrl,
-          googleFont: _googleFont,
+          googleFontCtrl: _googleFontCtrl,
           hexCtrls: _hexCtrls,
-          onSubirYVectorizar: _subirYVectorizarLogo,
-          onEmbellecerIA: _embellecerConIA,
+          onSubirVariante: _subirVarianteLogo,
           onAbrirUrl: _abrirUrl,
           onColorChanged: (i, v) => setState(() => _paletaHex[i] = v.trim()),
         );

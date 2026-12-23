@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 
 class Paso2IdentidadCorporativa extends StatelessWidget {
   final bool guardando;
-  final bool procesandoIA;
-  final double progresoIA; // 0.0 a 1.0
-  final String estadoIA;
+  final String? subiendoTipo; // 'original', 'mejorado', 'web', 'negro', 'blanco', 'svg'
   final Uint8List? logoPreviewBytes;
   final String? logoOrigUrl;
   final String? logoProcUrl;
@@ -14,19 +12,16 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
   final String? logoWebUrl;
   final String? logoNegroUrl;
   final String? logoBlancoUrl;
-  final String? googleFont;
+  final TextEditingController googleFontCtrl;
   final List<TextEditingController> hexCtrls;
-  final VoidCallback onSubirYVectorizar;
-  final VoidCallback onEmbellecerIA;
+  final ValueChanged<String> onSubirVariante;
   final ValueChanged<String> onAbrirUrl;
   final void Function(int index, String value) onColorChanged;
 
   const Paso2IdentidadCorporativa({
     super.key,
     required this.guardando,
-    required this.procesandoIA,
-    this.progresoIA = 0.0,
-    this.estadoIA = '',
+    required this.subiendoTipo,
     required this.logoPreviewBytes,
     required this.logoOrigUrl,
     required this.logoProcUrl,
@@ -35,10 +30,9 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
     required this.logoWebUrl,
     required this.logoNegroUrl,
     required this.logoBlancoUrl,
-    required this.googleFont,
+    required this.googleFontCtrl,
     required this.hexCtrls,
-    required this.onSubirYVectorizar,
-    required this.onEmbellecerIA,
+    required this.onSubirVariante,
     required this.onAbrirUrl,
     required this.onColorChanged,
   });
@@ -52,108 +46,44 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
     return const Color(0xFFF97316);
   }
 
-  Widget _tarjetaProgresoIA() {
-    final double valor = progresoIA.clamp(0.0, 1.0);
-    final int porcentaje = (valor * 100).round();
-    final String texto = estadoIA.trim().isNotEmpty
-        ? estadoIA
-        : 'Rediseñando y vectorizando el logo con Gemini IA...';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFED7AA)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: Color(0xFFF97316),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  texto,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1D1D1F),
-                  ),
-                ),
-              ),
-              if (porcentaje > 0)
-                Text(
-                  '$porcentaje%',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFF97316),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: valor > 0
-                ? TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0, end: valor),
-                    duration: const Duration(milliseconds: 400),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, animatedValue, __) {
-                      return LinearProgressIndicator(
-                        value: animatedValue,
-                        minHeight: 8,
-                        backgroundColor: Colors.white,
-                        color: const Color(0xFFF97316),
-                      );
-                    },
-                  )
-                : const LinearProgressIndicator(
-                    minHeight: 8,
-                    backgroundColor: Colors.white,
-                    color: Color(0xFFF97316),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tarjetaVariante({
+  Widget _tarjetaCarga({
+    required String tipo,
     required String titulo,
+    required String detalle,
     required String? url,
     required Color fondo,
-    double ancho = 200,
+    double ancho = 235,
     double alto = 150,
+    bool esSvg = false,
   }) {
     final esOscuro = fondo.computeLuminance() < 0.3;
+    final estaSubiendo = subiendoTipo == tipo;
+    final tieneArchivo = url != null && url.isNotEmpty;
+
     return Container(
       width: ancho,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black12),
+        border: Border.all(
+          color: estaSubiendo ? const Color(0xFFF97316) : Colors.black12,
+          width: estaSubiendo ? 1.5 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             titulo,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
+          Text(
+            detalle,
+            style: const TextStyle(fontSize: 11, color: Color(0xFF6E6E73)),
+          ),
+          const SizedBox(height: 10),
           Container(
             width: double.infinity,
             height: alto,
@@ -163,44 +93,98 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: url != null && url.isNotEmpty
-                  ? Image.network(
-                      url,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Center(
-                        child: Text(
-                          'Error al cargar',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: esOscuro ? Colors.white70 : Colors.black45,
-                          ),
-                        ),
+              child: estaSubiendo
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Color(0xFFF97316),
                       ),
                     )
-                  : Center(
-                      child: Text(
-                        'Pendiente',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: esOscuro ? Colors.white54 : Colors.black38,
+                  : tieneArchivo
+                      ? esSvg
+                          ? const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.code_rounded,
+                                      size: 40, color: Color(0xFFF97316)),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'SVG cargado',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1D1D1F),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Image.network(
+                              url,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Text(
+                                  'Error al cargar',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: esOscuro
+                                        ? Colors.white70
+                                        : Colors.black45,
+                                  ),
+                                ),
+                              ),
+                            )
+                      : Center(
+                          child: Text(
+                            'Sin archivo',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color:
+                                  esOscuro ? Colors.white54 : Colors.black38,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
             ),
           ),
-          const SizedBox(height: 8),
-          if (url != null && url.isNotEmpty)
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: (guardando || subiendoTipo != null)
+                  ? null
+                  : () => onSubirVariante(tipo),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: tieneArchivo
+                    ? const Color(0xFF1D1D1F)
+                    : const Color(0xFFF97316),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+              icon: Icon(
+                tieneArchivo ? Icons.swap_horiz : Icons.upload_file,
+                size: 16,
+              ),
+              label: Text(
+                tieneArchivo ? 'Reemplazar' : 'Subir archivo',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          if (tieneArchivo) ...[
+            const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () => onAbrirUrl(url),
                 icon: const Icon(Icons.download, size: 15),
-                label: const Text(
-                  'Descargar PNG',
-                  style: TextStyle(fontSize: 12),
+                label: Text(
+                  esSvg ? 'Descargar SVG' : 'Descargar PNG',
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -209,163 +193,34 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final etiquetas = ['Primario', 'Secundario', 'Acento', 'Fondo'];
-    final tieneLogoBase = logoPreviewBytes != null ||
-        (logoProcUrl != null && logoProcUrl!.isNotEmpty);
-    final tieneVariantesIA =
-        (logoMejoradoUrl != null && logoMejoradoUrl!.isNotEmpty) ||
-            (logoWebUrl != null && logoWebUrl!.isNotEmpty) ||
-            (logoNegroUrl != null && logoNegroUrl!.isNotEmpty) ||
-            (logoBlancoUrl != null && logoBlancoUrl!.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          '2. Identidad Corporativa (Logo y Paleta)',
+          '2. Identidad Corporativa (Logos y Nueva Paleta)',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            ElevatedButton.icon(
-              onPressed: (guardando || procesandoIA) ? null : onSubirYVectorizar,
-              icon: const Icon(Icons.auto_fix_high),
-              label: Text(
-                guardando
-                    ? 'Procesando logo...'
-                    : !tieneLogoBase
-                        ? 'Subir y Procesar Logo (Sin Fondo)'
-                        : 'Reemplazar y Volver a Procesar',
-              ),
-            ),
-            ElevatedButton.icon(
-              onPressed: (!tieneLogoBase || procesandoIA || guardando)
-                  ? null
-                  : onEmbellecerIA,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1D1D1F),
-                foregroundColor: Colors.white,
-              ),
-              icon: procesandoIA
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.auto_awesome),
-              label: Text(
-                procesandoIA ? 'Embelleciendo con Gemini...' : 'Embellecer con IA',
-              ),
-            ),
-            if (logoProcUrl != null && logoProcUrl!.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => onAbrirUrl(logoProcUrl!),
-                icon: const Icon(Icons.download),
-                label: const Text('Descargar PNG sin fondo (1080x1080)'),
-              ),
-            if (logoSvgUrl != null && logoSvgUrl!.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => onAbrirUrl(logoSvgUrl!),
-                icon: const Icon(Icons.code),
-                label: const Text('Descargar SVG'),
-              ),
-          ],
+        const SizedBox(height: 6),
+        const Text(
+          'Sube las versiones finales del logo en sus formatos y tamaños correspondientes, y define la nueva paleta de colores.',
+          style: TextStyle(fontSize: 13, color: Color(0xFF6E6E73)),
         ),
-        if (procesandoIA) ...[
-          const SizedBox(height: 14),
-          _tarjetaProgresoIA(),
-        ],
-        if (googleFont != null && googleFont!.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFED7AA)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.font_download_outlined,
-                  size: 18,
-                  color: Color(0xFFF97316),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Tipografía sugerida (Google Fonts): $googleFont',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1D1D1F),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         const SizedBox(height: 22),
+
+        // Sección: Paleta de colores + Tipografía
         Wrap(
           spacing: 28,
           runSpacing: 20,
           crossAxisAlignment: WrapCrossAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Vista previa del logo modificado (sin fondo):',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.black12),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: logoPreviewBytes != null
-                        ? Image.memory(logoPreviewBytes!, fit: BoxFit.contain)
-                        : (logoProcUrl != null && logoProcUrl!.isNotEmpty)
-                            ? Image.network(
-                                logoProcUrl!,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Center(
-                                  child: Text(
-                                    'No se pudo cargar\nla vista previa',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.black45),
-                                  ),
-                                ),
-                              )
-                            : const Center(
-                                child: Text(
-                                  'Sube un logo para ver\nla vista previa aquí',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.black45),
-                                ),
-                              ),
-                  ),
-                ),
-              ],
-            ),
             SizedBox(
-              width: 440,
+              width: 480,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Paleta de colores extraída (editable):',
+                    'Nueva paleta de colores (editable):',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
@@ -375,7 +230,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                       children: List.generate(4, (i) {
                         return Expanded(
                           child: Container(
-                            height: 32,
+                            height: 36,
                             color: _parseHex(hexCtrls[i].text),
                           ),
                         );
@@ -388,12 +243,12 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                     runSpacing: 12,
                     children: List.generate(4, (i) {
                       return SizedBox(
-                        width: 210,
+                        width: 230,
                         child: Row(
                           children: [
                             Container(
-                              width: 40,
-                              height: 40,
+                              width: 42,
+                              height: 42,
                               decoration: BoxDecoration(
                                 color: _parseHex(hexCtrls[i].text),
                                 borderRadius: BorderRadius.circular(10),
@@ -406,6 +261,7 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                                 controller: hexCtrls[i],
                                 decoration: InputDecoration(
                                   labelText: etiquetas[i],
+                                  hintText: '#F97316',
                                   isDense: true,
                                 ),
                                 onChanged: (v) => onColorChanged(i, v),
@@ -419,51 +275,91 @@ class Paso2IdentidadCorporativa extends StatelessWidget {
                 ],
               ),
             ),
+            SizedBox(
+              width: 320,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Tipografía de marca (Google Fonts):',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: googleFontCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de la fuente',
+                      hintText: 'Ej: Montserrat, Poppins, Inter',
+                      prefixIcon: Icon(Icons.font_download_outlined),
+                      isDense: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-        if (tieneVariantesIA) ...[
-          const SizedBox(height: 28),
-          const Divider(),
-          const SizedBox(height: 16),
-          const Text(
-            'Antes / Después y Versiones Generadas (Alta Resolución PNG sin fondo)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              _tarjetaVariante(
-                titulo: 'Antes (Original)',
-                url: logoOrigUrl ?? logoProcUrl,
-                fondo: const Color(0xFFE5E7EB),
-              ),
-              _tarjetaVariante(
-                titulo: 'Después (Mejorado IA)',
-                url: logoMejoradoUrl,
-                fondo: const Color(0xFFE5E7EB),
-              ),
-              _tarjetaVariante(
-                titulo: 'Versión Negro (Sin fondo)',
-                url: logoNegroUrl,
-                fondo: const Color(0xFFF3F4F6),
-              ),
-              _tarjetaVariante(
-                titulo: 'Versión Blanco (Sin fondo)',
-                url: logoBlancoUrl,
-                fondo: const Color(0xFF1D1D1F),
-              ),
-              _tarjetaVariante(
-                titulo: 'Versión Web Horizontal (Icono + Nombre)',
-                url: logoWebUrl,
-                fondo: const Color(0xFFE5E7EB),
-                ancho: 320,
-                alto: 150,
-              ),
-            ],
-          ),
-        ],
+
+        const SizedBox(height: 28),
+        const Divider(),
+        const SizedBox(height: 18),
+
+        // Sección: Carga de variantes de logo
+        const Text(
+          'Versiones del Logo',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            _tarjetaCarga(
+              tipo: 'original',
+              titulo: 'Logo Original / Referencia',
+              detalle: 'PNG, JPG o WebP',
+              url: logoOrigUrl ?? logoProcUrl,
+              fondo: const Color(0xFFE5E7EB),
+            ),
+            _tarjetaCarga(
+              tipo: 'mejorado',
+              titulo: 'Logo Principal (Sin fondo)',
+              detalle: 'PNG transparente · 1080×1080 px',
+              url: logoMejoradoUrl,
+              fondo: const Color(0xFFE5E7EB),
+            ),
+            _tarjetaCarga(
+              tipo: 'negro',
+              titulo: 'Versión Negro',
+              detalle: 'PNG transparente · 1080×1080 px',
+              url: logoNegroUrl,
+              fondo: const Color(0xFFF3F4F6),
+            ),
+            _tarjetaCarga(
+              tipo: 'blanco',
+              titulo: 'Versión Blanco',
+              detalle: 'PNG transparente · 1080×1080 px',
+              url: logoBlancoUrl,
+              fondo: const Color(0xFF1D1D1F),
+            ),
+            _tarjetaCarga(
+              tipo: 'web',
+              titulo: 'Versión Web Horizontal',
+              detalle: 'PNG transparente · Icono + Nombre',
+              url: logoWebUrl,
+              fondo: const Color(0xFFE5E7EB),
+              ancho: 320,
+            ),
+            _tarjetaCarga(
+              tipo: 'svg',
+              titulo: 'Archivo Vectorial (SVG)',
+              detalle: 'Formato .svg editable',
+              url: logoSvgUrl,
+              fondo: const Color(0xFFFFF7ED),
+              esSvg: true,
+            ),
+          ],
+        ),
       ],
     );
   }
