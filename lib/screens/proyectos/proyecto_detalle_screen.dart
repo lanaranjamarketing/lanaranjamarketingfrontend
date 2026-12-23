@@ -85,6 +85,13 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   String? _normalizarUrl(dynamic value) {
     final s = value?.toString().trim() ?? '';
     if (s.isEmpty) return null;
+
+    // Si es una imagen subida, usa el proxy /uploads/ del frontend para evitar bloqueo CORS
+    final idxUploads = s.indexOf('/uploads/');
+    if (idxUploads != -1) {
+      return s.substring(idxUploads);
+    }
+
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
     if (s.startsWith('/')) return '$_hostBase$s';
     return '$_hostBase/$s';
