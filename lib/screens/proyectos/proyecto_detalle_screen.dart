@@ -35,7 +35,7 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   int _pasoActual = 0;
   bool _cargando = true;
   bool _guardando = false;
-  bool _generandoHomepages = false;
+  int? _generandoOpcion;
   String? _subiendoTipo;
 
   String _titulo = 'Proyecto';
@@ -144,7 +144,6 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     final s = value?.toString().trim() ?? '';
     if (s.isEmpty) return null;
 
-    // Si es una imagen subida, usa el proxy /uploads/ del frontend para evitar bloqueo CORS
     final idxUploads = s.indexOf('/uploads/');
     if (idxUploads != -1) {
       return s.substring(idxUploads);
@@ -170,20 +169,17 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     _notasAprobCtrl.text = (d['notas_aprobacion'] ?? '').toString();
     _googleFontCtrl.text = (d['google_font'] ?? '').toString().trim();
 
-    // Límite de secciones según el plan/promoción
     final maxSec = int.tryParse(
           (d['max_secciones'] ?? d['secciones_internas'] ?? '').toString(),
         ) ??
         0;
     if (maxSec > 0) _maxSecciones = maxSec;
 
-    // Información corporativa opcional
     _misionCtrl.text = (d['mision'] ?? '').toString();
     _visionCtrl.text = (d['vision'] ?? '').toString();
     _historiaCtrl.text = (d['historia'] ?? '').toString();
     _quienesSomosCtrl.text = (d['quienes_somos'] ?? '').toString();
 
-    // Secciones guardadas o por defecto (Home y Contacto)
     final rawSec = d['secciones_json'];
     if (rawSec != null && rawSec.toString().trim().isNotEmpty) {
       try {
@@ -202,7 +198,6 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       _cargarSeccionesPorDefecto();
     }
 
-    // Opciones de Homepage (Paso 4)
     final rawHp = d['homepage_opciones_json'];
     if (rawHp != null && rawHp.toString().trim().isNotEmpty) {
       try {
@@ -281,13 +276,16 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     }
   }
 
-  Future<void> _generarHomepages() async {
-    setState(() => _generandoHomepages = true);
+  Future<void> _generarHomepageOpcion(int opcionId) async {
+    setState(() => _generandoOpcion = opcionId);
     try {
       final res = await http.post(
-        Uri.parse('$_apiBase?action=generar_homepages'),
+        Uri.parse('$_apiBase?action=generar_homepage_opcion'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'id': widget.proyectoId}),
+        body: jsonEncode({
+          'id': widget.proyectoId,
+          'opcion': opcionId,
+        }),
       );
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && data['ok'] == true) {
@@ -298,12 +296,12 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         if (mounted) {
           setState(() {
             _homepageOpciones = lista;
-            _homepageSeleccionada = null;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('3 opciones de Homepage generadas y guardadas.'),
-              backgroundColor: Color(0xFF047857),
+            SnackBar(
+              content:
+                  Text('Opción $opcionId generada y guardada correctamente.'),
+              backgroundColor: const Color(0xFF047857),
             ),
           );
         }
@@ -322,12 +320,12 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al generar homepages: $e'),
+          content: Text('Error al generar Opción $opcionId: $e'),
           backgroundColor: Colors.redAccent,
         ),
       );
     } finally {
-      if (mounted) setState(() => _generandoHomepages = false);
+      if (mounted) setState(() => _generandoOpcion = null);
     }
   }
 
@@ -599,10 +597,10 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
         );
       case 3:
         return Paso4Homepages(
-          generando: _generandoHomepages,
+          generandoOpcion: _generandoOpcion,
           opciones: _homepageOpciones,
           seleccionada: _homepageSeleccionada,
-          onGenerar: _generarHomepages,
+          onGenerarOpcion: _generarHomepageOpcion,
           onSeleccionar: (id) => setState(() => _homepageSeleccionada = id),
         );
       default:
