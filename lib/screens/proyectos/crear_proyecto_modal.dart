@@ -19,7 +19,7 @@ class CrearProyectoModal extends StatefulWidget {
 
 class _CrearProyectoModalState extends State<CrearProyectoModal> {
   static const String _apiUrl =
-      'https://api.lanaranjamarketing.com/proyectos_api.php';
+      'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/proyectos_api.php';
 
   int? _clienteId;
   String _tipoProyecto = 'Landing page';

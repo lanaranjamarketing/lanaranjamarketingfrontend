@@ -16,7 +16,7 @@ class ProyectosView extends StatefulWidget {
 
 class _ProyectosViewState extends State<ProyectosView> {
   static const String _apiUrl =
-      'https://api.lanaranjamarketing.com/proyectos_api.php';
+      'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host/proyectos_api.php';
 
   List<Map<String, dynamic>> _proyectos = [];
   List<Map<String, dynamic>> _clientes = [];
