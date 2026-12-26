@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'paso_1_dominio_rubro.dart';
 import 'paso_2_identidad_corporativa.dart';
+import 'paso_4_homepages.dart';
 import 'paso_3_aprobacion.dart';
 
 class ProyectoDetalleScreen extends StatefulWidget {
@@ -29,11 +30,12 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       'https://nuevoproyecto-naranjabackend.tidwyf.easypanel.host';
   static const String _apiBase = '$_hostBase/proyectos_api.php';
 
-  static const int _ultimoPaso = 3;
+  static const int _ultimoPaso = 4;
 
   int _pasoActual = 0;
   bool _cargando = true;
   bool _guardando = false;
+  bool _generandoHomepages = false;
   String? _subiendoTipo;
 
   String _titulo = 'Proyecto';
@@ -54,6 +56,10 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
   final _visionCtrl = TextEditingController();
   final _historiaCtrl = TextEditingController();
   final _quienesSomosCtrl = TextEditingController();
+
+  // Paso 4: Opciones de Homepage generadas con Gemini
+  List<Map<String, dynamic>> _homepageOpciones = [];
+  int? _homepageSeleccionada;
 
   String? _logoOrigUrl;
   String? _logoProcUrl;
@@ -196,6 +202,22 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
       _cargarSeccionesPorDefecto();
     }
 
+    // Opciones de Homepage (Paso 4)
+    final rawHp = d['homepage_opciones_json'];
+    if (rawHp != null && rawHp.toString().trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawHp.toString());
+        if (decoded is List) {
+          _homepageOpciones = decoded
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    _homepageSeleccionada =
+        int.tryParse(d['homepage_seleccionada']?.toString() ?? '');
+
     _logoOrigUrl = _normalizarUrl(d['logo_original_url']);
     _logoProcUrl = _normalizarUrl(d['logo_procesado_url']);
     _logoSvgUrl = _normalizarUrl(d['logo_svg_url']);
@@ -256,6 +278,56 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
     final uri = Uri.tryParse(url);
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _generarHomepages() async {
+    setState(() => _generandoHomepages = true);
+    try {
+      final res = await http.post(
+        Uri.parse('$_apiBase?action=generar_homepages'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'id': widget.proyectoId}),
+      );
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200 && data['ok'] == true) {
+        final lista = (data['opciones'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        if (mounted) {
+          setState(() {
+            _homepageOpciones = lista;
+            _homepageSeleccionada = null;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('3 opciones de Homepage generadas y guardadas.'),
+              backgroundColor: Color(0xFF047857),
+            ),
+          );
+        }
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              data['error']?.toString() ?? 'Error HTTP ${res.statusCode}',
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al generar homepages: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _generandoHomepages = false);
     }
   }
 
@@ -399,6 +471,9 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           'vision': _visionCtrl.text.trim(),
           'historia': _historiaCtrl.text.trim(),
           'quienes_somos': _quienesSomosCtrl.text.trim(),
+          if (_homepageOpciones.isNotEmpty)
+            'homepage_opciones_json': jsonEncode(_homepageOpciones),
+          'homepage_seleccionada': _homepageSeleccionada,
           'notas_aprobacion': _notasAprobCtrl.text.trim(),
           'paso_actual': siguientePaso,
           if (esAprobacion) 'estado': 'APROBADO',
@@ -522,6 +597,14 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
           historiaCtrl: _historiaCtrl,
           quienesSomosCtrl: _quienesSomosCtrl,
         );
+      case 3:
+        return Paso4Homepages(
+          generando: _generandoHomepages,
+          opciones: _homepageOpciones,
+          seleccionada: _homepageSeleccionada,
+          onGenerar: _generarHomepages,
+          onSeleccionar: (id) => setState(() => _homepageSeleccionada = id),
+        );
       default:
         return Paso3Aprobacion(notasAprobCtrl: _notasAprobCtrl);
     }
@@ -595,7 +678,9 @@ class _ProyectoDetalleScreenState extends State<ProyectoDetalleScreen> {
                       const SizedBox(width: 8),
                       _botonPaso(2, 'Secciones Internas'),
                       const SizedBox(width: 8),
-                      _botonPaso(3, 'Aprobación'),
+                      _botonPaso(3, 'Homepages'),
+                      const SizedBox(width: 8),
+                      _botonPaso(4, 'Aprobación'),
                     ],
                   ),
                   const SizedBox(height: 18),

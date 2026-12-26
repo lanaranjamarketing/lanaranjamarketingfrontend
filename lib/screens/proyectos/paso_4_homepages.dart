@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 class Paso4Homepages extends StatelessWidget {
   final bool generando;
-  final List> opciones;
+  final List<Map<String, dynamic>> opciones;
   final int? seleccionada;
   final VoidCallback onGenerar;
   final ValueChanged<int> onSeleccionar;
